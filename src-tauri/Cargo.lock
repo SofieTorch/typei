@@ -5968,7 +5968,7 @@ checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
 
 [[package]]
 name = "typei"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "hayagriva",
  "hayro",
