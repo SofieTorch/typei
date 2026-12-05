@@ -498,6 +498,66 @@ fn close_window(app: AppHandle) {
     menu::close_window(&app);
 }
 
+/// The clipboard's text, for Edit › Paste in the menu the app draws itself (on Linux, where the
+/// page can't read the clipboard). None elsewhere, and when there's no text on it.
+#[tauri::command]
+fn read_clipboard_text() -> Option<String> {
+    // (A command that isn't async runs on the main thread, as GTK's clipboard must be read.)
+    #[cfg(target_os = "linux")]
+    return gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).wait_for_text().map(String::from);
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
+/// Pinching the trackpad, on Linux: WebKitGTK would zoom the whole window. Instead it's taken
+/// first, at the window, and sent to the page as Safari sends it on a Mac ("pinch" events, turned
+/// into gesture events in WindowControls.tsx): the PDF reader and a note's pages zoom, as there.
+#[cfg(target_os = "linux")]
+fn take_pinches(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use gtk::prelude::*;
+    use tauri::Emitter;
+
+    #[derive(Clone, serde::Serialize)]
+    struct Pinch {
+        phase: &'static str,
+        scale: f64,
+        x: f64,
+        y: f64,
+    }
+    fn send(window: &tauri::WebviewWindow, gesture: &gtk::GestureZoom, phase: &'static str) {
+        let (x, y) = gesture.bounding_box_center().unwrap_or_default();
+        let _ = window.emit_to(window.label(), "pinch", Pinch { phase, scale: gesture.scale_delta(), x, y });
+    }
+
+    let gesture = gtk::GestureZoom::new(&window.gtk_window()?);
+    // (Before the page's own: claimed there, the pinch doesn't go on to WebKitGTK.)
+    gesture.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let to = window.clone();
+    gesture.connect_begin(move |gesture, _| {
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+        send(&to, gesture, "start");
+    });
+    let to = window.clone();
+    gesture.connect_scale_changed(move |gesture, _| send(&to, gesture, "change"));
+    let to = window.clone();
+    gesture.connect_end(move |gesture, _| send(&to, gesture, "end"));
+    // (GTK 3 doesn't keep a gesture alive with its window: it's kept for as long as the app runs.)
+    std::mem::forget(gesture);
+    Ok(())
+}
+
+/// The menu bar the app draws itself (on Linux): which items can be chosen, and which are checked.
+#[tauri::command]
+fn menu_state(app: AppHandle) -> menu::MenuState {
+    menu::state(&app)
+}
+
+/// An item chosen in the menu bar the app draws itself (or by its shortcut): as from the native menu.
+#[tauri::command]
+fn menu_action(app: AppHandle, id: String) {
+    menu::handle_event(&app, &id);
+}
+
 /// Opens a workspace file from a link in its own app (for files the app doesn't show itself).
 #[tauri::command]
 fn open_file(app: AppHandle, current: State<CurrentWorkspace>, path: String) -> Result<(), String> {
@@ -924,7 +984,17 @@ pub fn run() {
                 }
             });
             let menu = menu::build(app.handle())?;
+            // On Linux the app draws its own menu bar, with the window's buttons (see MenuBar.tsx):
+            // the native one is still made, for what its items show (menu_state), but not shown.
+            #[cfg(not(target_os = "linux"))]
             app.set_menu(menu)?;
+            #[cfg(target_os = "linux")]
+            {
+                drop(menu);
+                if let Some(window) = app.get_webview_window("main") {
+                    take_pinches(&window)?;
+                }
+            }
             Ok(())
         })
         .on_menu_event(|app, event| menu::handle_event(app, event.id().as_ref()))
@@ -984,6 +1054,9 @@ pub fn run() {
             save_asset,
             open_url,
             close_window,
+            menu_state,
+            menu_action,
+            read_clipboard_text,
             open_file,
             open_link,
             create_link,

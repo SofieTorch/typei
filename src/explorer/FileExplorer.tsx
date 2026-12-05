@@ -8,7 +8,8 @@ import { sidebarLeft } from "../ui/icons";
 import { Menu } from "../ui/Menu";
 import { FileMenu } from "./FileMenu";
 import { DRAGGED_PATH, draggedPaths, FileTree, opens, type Renaming } from "./FileTree";
-import { isMac } from "../ui/platform";
+import { isLinux, isMac } from "../ui/platform";
+import { AppMenuButton, WindowButtons } from "../ui/WindowControls";
 import { addressIn, linkName } from "./links";
 import { Library } from "./Library";
 import { NewLinkDialog } from "./NewLinkDialog";
@@ -347,9 +348,13 @@ export function FileExplorer({
           fromLeft ? "-right-[3px]" : "-left-[3px]"
         }`}
       />
-      {/* Its top row, as tall as the tabs' (it moves the window): New note and Pin on the right; on
-          the left of the window, room for the window's buttons (on a Mac), centred with them. */}
-      <div role="toolbar" aria-label="Sidebar" data-tauri-drag-region className="flex h-8 shrink-0 items-center justify-end gap-0.5 pr-1">
+      {/* Its top row, as tall as the tabs' (it moves the window): Search and Pin on the right; on
+          the left of the window, room for the window's buttons (on a Mac), centred with them. On
+          Linux, the app's menu in the window's top left corner, and the window's buttons in its
+          top right one (see WindowControls.tsx). */}
+      <div role="toolbar" aria-label="Sidebar" data-tauri-drag-region className="flex h-8 shrink-0 items-center gap-0.5 px-1">
+        {isLinux && fromLeft && <AppMenuButton />}
+        <div data-tauri-drag-region className="flex-1 self-stretch" />
         <IconButton
           small
           icon={mdiMagnify}
@@ -358,6 +363,7 @@ export function FileExplorer({
           onClick={search.open ? search.onClose : search.onOpen}
         />
         <IconButton small icon={sidebarLeft} label="Pin file explorer" pressed={pinned} onClick={onTogglePinned} />
+        {isLinux && pinned && !fromLeft && <WindowButtons />}
       </div>
       {search.open && <SearchPanel files={files} focusSignal={search.focus} onOpen={search.onOpenMatch} onClose={search.onClose} />}
       <div ref={sections} className={`min-h-0 flex-1 flex-col ${search.open ? "hidden" : "flex"}`}>

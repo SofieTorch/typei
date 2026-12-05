@@ -1,5 +1,6 @@
-# Builds Typei for macOS (one app for Apple Silicon and Intel) when a version tag is pushed, and
-# attaches it to a draft GitHub release, to check and publish by hand:
+# Builds Typei for macOS (one app for Apple Silicon and Intel) and Linux (an AppImage, a .deb and an
+# .rpm) when a version tag is pushed, and attaches them to a draft GitHub release, to check and
+# publish by hand:
 #
 #   git tag v0.1.0 && git push origin v0.1.0
 #
@@ -45,8 +46,12 @@ jobs:
           # Both Mac chips, and WebAssembly for Typst's parser in the editor (scripts/build-parser.mjs).
           targets: aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown
 
+      # The compiled crates, from warm-cache.yml (made on main, which a tag's run can read; its own
+      # cache, made under the tag, no other run could: it isn't saved).
       - uses: swatinem/rust-cache@v2
         with:
+          shared-key: release-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           workspaces: |
             src-tauri -> target
             typst-parser -> target
@@ -63,7 +68,7 @@ jobs:
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: Typei __VERSION__
-          releaseBody: See the assets below to download Typei for macOS.
+          releaseBody: See the assets below to download Typei for macOS and Linux.
           releaseDraft: true
           # The update (signed) is made here only, so building on a Mac doesn't need the key. With it,
           # the release gets latest.json, where installed copies look for a newer version: once the
@@ -77,3 +82,65 @@ jobs:
         with:
           name: Typei-macOS
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  # Linux: an AppImage (runs on any distribution, WebKitGTK inside), a .deb (Debian, Ubuntu…) and an
+  # .rpm (Fedora…), both small, using the system's WebKitGTK. Installed copies of all three update
+  # themselves (a .deb or .rpm asking for the password). Built on the oldest Ubuntu GitHub offers:
+  # an app runs on systems as old as the one it's built on, or newer.
+  linux:
+    runs-on: ubuntu-22.04
+    # After the Mac's: each adds its updates to the release's latest.json, and the two at once could
+    # each write over the other's.
+    needs: macos
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the system's libraries (WebKitGTK, for the window)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # WebAssembly for Typst's parser in the editor (scripts/build-parser.mjs).
+          targets: wasm32-unknown-unknown
+
+      # The compiled crates, from warm-cache.yml (made on main, which a tag's run can read; its own
+      # cache, made under the tag, no other run could: it isn't saved).
+      - uses: swatinem/rust-cache@v2
+        with:
+          shared-key: release-linux
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          workspaces: |
+            src-tauri -> target
+            typst-parser -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: Typei __VERSION__
+          releaseBody: See the assets below to download Typei for macOS and Linux.
+          releaseDraft: true
+          args: --bundles appimage,deb,rpm --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          includeUpdaterJson: true
+
+      # (Run by hand from the Actions tab, without a tag: the packages are kept with the run instead.)
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: Typei-Linux
+          path: |
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm

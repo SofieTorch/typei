@@ -1,0 +1,87 @@
+# Compiles the release builds' crates on main, so a release finds them ready (see release.yml).
+#
+# GitHub keeps caches per branch or tag, and a run can only read its own and main's. Releases run on
+# tags, each new one: what one saved, the next couldn't read. So the crates are compiled here, on
+# main, whenever they change (Cargo.lock), the way the releases compile them, into caches they read
+# (the same shared-key). Run it by hand from the Actions tab to make them again.
+#
+# Not for a new version's commit (npm run bump): it changes Cargo.toml and Cargo.lock, but only the
+# app's own version, which the cache's key leaves out, so there'd be nothing new to compile.
+
+name: Warm the release cache
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src-tauri/Cargo.lock
+      - src-tauri/Cargo.toml
+      - typst-parser/Cargo.lock
+      - typst-parser/Cargo.toml
+      - .github/workflows/warm-cache.yml
+  workflow_dispatch:
+
+# A newer push makes the run before it pointless.
+concurrency:
+  group: warm-cache
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'version ')
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          shared-key: release-macos
+          workspaces: |
+            src-tauri -> target
+            typst-parser -> target
+
+      - run: npm ci
+
+      # As release.yml builds it, without making the app's bundle.
+      - run: npm run tauri build -- --target universal-apple-darwin --no-bundle
+
+  linux:
+    runs-on: ubuntu-22.04
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'version ')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the system's libraries (WebKitGTK, for the window)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          shared-key: release-linux
+          workspaces: |
+            src-tauri -> target
+            typst-parser -> target
+
+      - run: npm ci
+
+      # As release.yml builds it, without making the packages.
+      - run: npm run tauri build -- --no-bundle

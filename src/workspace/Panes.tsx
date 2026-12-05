@@ -3,7 +3,8 @@ import { Icon } from "@mdi/react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import { IconButton } from "../ui/IconButton";
 import { Menu, type MenuItem } from "../ui/Menu";
-import { isMac } from "../ui/platform";
+import { isLinux, isMac } from "../ui/platform";
+import { AppMenuButton, WindowButtons } from "../ui/WindowControls";
 import { type SwipeDirection, useSwipe } from "../ui/swipe";
 import {
   closeGroup,
@@ -45,6 +46,8 @@ type Props = {
    * window's buttons (on a Mac) when nothing else is under them.
    */
   roomForWindowButtons?: boolean;
+  /** On Linux: the top right pane has the window's buttons (nothing else is in that corner). */
+  windowButtonsHere?: boolean;
   /**
    * Going back and forward in a pane: where Back and Forward go (said as "Intro.typ", "page 3"),
    * if anywhere, and going there.
@@ -52,8 +55,8 @@ type Props = {
   navigation?: (group: Group) => { back?: string; forward?: string; go: (direction: SwipeDirection) => void };
 };
 
-/** Whether a pane is at the window's top left (where the window's buttons are). */
-type Place = { topLeft?: boolean };
+/** Whether a pane is at the window's top left (where a Mac's window buttons are) or top right. */
+type Place = { topLeft?: boolean; topRight?: boolean };
 
 /** What's being dragged: a tab (from any pane), or a note (from the explorer). One at a time. */
 let dragging: { tab: TabPlace } | { note: string } | null = null;
@@ -94,14 +97,14 @@ const edgeFor = (tab: Tab | undefined) => (takesDrops(tab) ? 0.08 : 0.25);
  * splits it. A pane goes with its last tab, or with its "Close pane" button.
  */
 export function Panes(props: Props) {
-  return <PaneView pane={props.layout.root} {...props} topLeft={props.roomForWindowButtons} />;
+  return <PaneView pane={props.layout.root} {...props} topLeft={props.roomForWindowButtons} topRight={props.windowButtonsHere} />;
 }
 
 function PaneView({ pane, ...props }: Props & Place & { pane: Pane }) {
   return pane.kind === "group" ? <GroupView group={pane} {...props} /> : <SplitView split={pane} {...props} />;
 }
 
-function SplitView({ split: node, topLeft, ...props }: Props & Place & { split: Split }) {
+function SplitView({ split: node, topLeft, topRight, ...props }: Props & Place & { split: Split }) {
   const box = useRef<HTMLDivElement>(null);
   const row = node.direction === "row";
 
@@ -148,7 +151,12 @@ function SplitView({ split: node, topLeft, ...props }: Props & Place & { split: 
             </div>
           )}
           <div style={{ flexGrow: node.sizes[i], flexShrink: 1, flexBasis: 0 }} className="flex min-h-0 min-w-0">
-            <PaneView pane={child} {...props} topLeft={topLeft && i === 0} />
+            <PaneView
+              pane={child}
+              {...props}
+              topLeft={topLeft && i === 0}
+              topRight={topRight && i === (row ? node.children.length - 1 : 0)}
+            />
           </div>
         </Fragment>
       ))}
@@ -173,7 +181,7 @@ function StepButton({ direction, to, onClick }: { direction: SwipeDirection; to?
   );
 }
 
-function GroupView({ group, layout, onChange, content, empty, label, title, tabMenu, topLeft, navigation }: Props & Place & { group: Group }) {
+function GroupView({ group, layout, onChange, content, empty, label, title, tabMenu, topLeft, topRight, navigation }: Props & Place & { group: Group }) {
   /** A tab's right-click menu: for which tab, and where. */
   const [menu, setMenu] = useState<{ tab: Tab; index: number; at: { x: number; y: number } }>();
   const active = layout.active === group.id;
@@ -229,6 +237,7 @@ function GroupView({ group, layout, onChange, content, empty, label, title, tabM
           active ? "" : "opacity-80"
         }`}
       >
+        {isLinux && topLeft && <AppMenuButton />}
         {steps && (steps.back || steps.forward) && (
           // (Small and quiet: Forward only once you've gone back.)
           <div className="flex shrink-0 items-center">
@@ -308,6 +317,7 @@ function GroupView({ group, layout, onChange, content, empty, label, title, tabM
         {groups(layout).length > 1 && (
           <IconButton small icon={mdiCloseBoxMultipleOutline} label="Close pane" onClick={() => onChange((current) => closeGroup(current, group.id))} />
         )}
+        {isLinux && topRight && <WindowButtons />}
       </div>
       <div
         ref={panel}

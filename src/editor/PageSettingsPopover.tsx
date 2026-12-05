@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as api from "../api";
 import type { PageSetting, ReadPageSettings } from "../api";
 import { loadFonts } from "./fonts";
+import { Select } from "../ui/Select";
 
 type Props = {
   /** The note's current text. */
@@ -139,11 +140,11 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
         </p>
       )}
       <Field label="Paper" locked={isLocked("paper")}>
-        <select
+        <Select
           aria-label="Paper"
           value={paper}
           disabled={isLocked("paper")}
-          onChange={(e) => change({ setting: "paper", value: e.target.value || null })}
+          onChange={(value) => change({ setting: "paper", value: value || null })}
           className={control}
         >
           {PAPERS.map(([value, label]) => (
@@ -152,27 +153,27 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
             </option>
           ))}
           {!PAPERS.some(([value]) => value === paper) && <option value={paper}>{paper}</option>}
-        </select>
+        </Select>
       </Field>
       <Field label="Orientation" locked={isLocked("landscape")}>
-        <select
+        <Select
           aria-label="Orientation"
           value={values.landscape ? "landscape" : "portrait"}
           disabled={isLocked("landscape")}
-          onChange={(e) => change({ setting: "landscape", value: e.target.value === "landscape" || null })}
+          onChange={(value) => change({ setting: "landscape", value: value === "landscape" || null })}
           className={control}
         >
           <option value="portrait">Portrait</option>
           <option value="landscape">Landscape</option>
-        </select>
+        </Select>
       </Field>
       <Field label="Columns" locked={isLocked("columns")}>
-        <select
+        <Select
           aria-label="Columns"
           value={String(values.columns ?? 1)}
           disabled={isLocked("columns")}
-          onChange={(e) => {
-            const columns = Number(e.target.value);
+          onChange={(value) => {
+            const columns = Number(value);
             change({ setting: "columns", value: columns === 1 ? null : columns });
           }}
           className={control}
@@ -182,7 +183,7 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
               {n}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field label="Margins (cm)" locked={isLocked("margin")}>
         <NumberField
@@ -194,11 +195,11 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
         />
       </Field>
       <Field label="Font" locked={isLocked("font")}>
-        <select
+        <Select
           aria-label="Font"
           value={font}
           disabled={isLocked("font")}
-          onChange={(e) => change({ setting: "font", value: e.target.value || null })}
+          onChange={(value) => change({ setting: "font", value: value || null })}
           className={control}
         >
           <option value="">Default (Libertinus Serif)</option>
@@ -208,7 +209,7 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
               {name}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field label="Text size (pt)" locked={isLocked("textSize")}>
         <NumberField
@@ -221,11 +222,11 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
       </Field>
       <div className="my-2 h-px bg-neutral-100" />
       <Field label="Page numbers" locked={isLocked("pageNumbers")}>
-        <select
+        <Select
           aria-label="Page numbers"
           value={values.pageNumbers ?? ""}
           disabled={isLocked("pageNumbers")}
-          onChange={(e) => change({ setting: "pageNumbers", value: e.target.value || null })}
+          onChange={(value) => change({ setting: "pageNumbers", value: value || null })}
           className={control}
         >
           {PAGE_NUMBERS.map(([pattern, label]) => (
@@ -236,7 +237,7 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
           {values.pageNumbers && !PAGE_NUMBERS.some(([p]) => p === values.pageNumbers) && (
             <option value={values.pageNumbers}>{values.pageNumbers}</option>
           )}
-        </select>
+        </Select>
       </Field>
       <Field label="Header" locked={isLocked("header")}>
         <TextField
@@ -285,11 +286,11 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
         />
       </Field>
       <Field label="Language" locked={isLocked("language")}>
-        <select
+        <Select
           aria-label="Language"
           value={values.language ?? ""}
           disabled={isLocked("language")}
-          onChange={(e) => change({ setting: "language", value: e.target.value || null })}
+          onChange={(value) => change({ setting: "language", value: value || null })}
           className={control}
         >
           <option value="">Default (English)</option>
@@ -301,17 +302,17 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
           {values.language && !LANGUAGES.some(([code]) => code === values.language) && (
             <option value={values.language}>{values.language}</option>
           )}
-        </select>
+        </Select>
       </Field>
       {citations.cites && (
         <>
           <div className="my-2 h-px bg-neutral-100" />
           <Field label="Citation style" locked={citations.locked}>
-            <select
+            <Select
               aria-label="Citation style"
               value={citations.style ?? ""}
               disabled={citations.locked}
-              onChange={(e) => changeCitationStyle(e.target.value || null)}
+              onChange={(value) => changeCitationStyle(value || null)}
               className={control}
             >
               <option value="">IEEE (default)</option>
@@ -323,7 +324,7 @@ export function PageSettingsPopover({ text, onChangeText, onClose }: Props) {
               {citations.style && !styles.some(([name]) => name === citations.style) && (
                 <option value={citations.style}>{citations.style}</option>
               )}
-            </select>
+            </Select>
           </Field>
         </>
       )}

@@ -1265,7 +1265,7 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
   ];
 
   return (
-    <div className="flex h-screen flex-col bg-white">
+    <div className="flex h-full flex-col bg-white">
       <div
         className={`relative flex min-h-0 flex-1 ${layout.side === "right" ? "flex-row-reverse" : ""}`}
       >
@@ -1300,6 +1300,8 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
             onChange={setPanes}
             // (With the sidebar on the left, the window's buttons are on it, or hidden with it.)
             roomForWindowButtons={layout.side === "right"}
+            // (On Linux: unless the sidebar is pinned there, in the top right corner.)
+            windowButtonsHere={!(pinned && layout.side === "right")}
             navigation={(group) => ({
               back: stepLabel(group.id, "back"),
               forward: stepLabel(group.id, "forward"),

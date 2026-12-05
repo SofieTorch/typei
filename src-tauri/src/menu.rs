@@ -230,6 +230,29 @@ pub fn handle_event(app: &AppHandle, id: &str) {
     }
 }
 
+/// What the app draws for its own menu bar (on Linux, where the native one isn't shown) needs to
+/// know: which items can be chosen, and which have a check mark. Sent again whenever it changes.
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MenuState {
+    workspace_open: bool,
+    explorer_pinned: bool,
+    showing_pages: bool,
+}
+
+pub fn state(app: &AppHandle) -> MenuState {
+    let items = app.try_state::<WorkspaceItems>();
+    MenuState {
+        workspace_open: items.as_ref().is_some_and(|items| items.close.is_enabled().unwrap_or(false)),
+        explorer_pinned: items.as_ref().is_some_and(|items| items.pin_explorer.is_checked().unwrap_or(false)),
+        showing_pages: items.as_ref().is_some_and(|items| items.show_pages.is_checked().unwrap_or(false)),
+    }
+}
+
+fn send_state(app: &AppHandle) {
+    let _ = app.emit("menu-state", state(app));
+}
+
 pub fn set_workspace_open(app: &AppHandle, open: bool) {
     if let Some(items) = app.try_state::<WorkspaceItems>() {
         let _ = items.new_note.set_enabled(open);
@@ -246,6 +269,7 @@ pub fn set_workspace_open(app: &AppHandle, open: bool) {
         let _ = items.close_pane.set_enabled(open);
         let _ = items.export_pdf.set_enabled(open);
     }
+    send_state(app);
 }
 
 /// Keeps the menu's check mark in sync with the explorer.
@@ -253,6 +277,7 @@ pub fn set_explorer_pinned(app: &AppHandle, pinned: bool) {
     if let Some(items) = app.try_state::<WorkspaceItems>() {
         let _ = items.pin_explorer.set_checked(pinned);
     }
+    send_state(app);
 }
 
 /// Keeps the menu's check mark in sync with the page view.
@@ -260,4 +285,5 @@ pub fn set_showing_pages(app: &AppHandle, showing: bool) {
     if let Some(items) = app.try_state::<WorkspaceItems>() {
         let _ = items.show_pages.set_checked(showing);
     }
+    send_state(app);
 }

@@ -4,13 +4,16 @@ import App from "./App";
 import { loadTypstParser } from "./editor/typstSyntax";
 import parserUrl from "./editor/typst-parser.wasm?url";
 import { CrashScreen } from "./ui/CrashScreen";
+import { WindowFrame } from "./ui/WindowControls";
 
 function show() {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
-      <CrashScreen>
-        <App />
-      </CrashScreen>
+      <WindowFrame>
+        <CrashScreen>
+          <App />
+        </CrashScreen>
+      </WindowFrame>
     </React.StrictMode>,
   );
 }

@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { TopStrip } from "./WindowControls";
 
 type State = { error: Error | null };
 
@@ -13,8 +14,8 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
-        <div data-tauri-drag-region className="fixed inset-x-0 top-0 h-10" />
+      <main className="flex min-h-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <TopStrip />
         <h1 className="text-lg font-semibold">Something went wrong</h1>
         <p role="alert" className="max-w-md font-mono text-sm text-red-600">
           {this.state.error.message}

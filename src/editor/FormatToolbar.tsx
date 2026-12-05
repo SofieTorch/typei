@@ -37,6 +37,7 @@ import {
   toggleStyle,
   turnInto,
 } from "./styles";
+import { Select } from "../ui/Select";
 
 const mod = isMac ? "⌘" : "Ctrl+";
 const shift = isMac ? "⇧" : "Shift+";
@@ -368,10 +369,10 @@ function FontPicker({ current, onPick }: { current?: string; onPick: (font: stri
     loadFonts().then(setFonts);
   }, []);
   return (
-    <select
+    <Select
       aria-label="Font"
       value={current ?? ""}
-      onChange={(event) => onPick(event.target.value || null)}
+      onChange={(value) => onPick(value || null)}
       className="cm-font-picker"
     >
       <option value="">Default font</option>
@@ -381,7 +382,7 @@ function FontPicker({ current, onPick }: { current?: string; onPick: (font: stri
           {font}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 

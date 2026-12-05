@@ -5,6 +5,7 @@ import * as api from "../api";
 import type { KnownProperty, Property, PropertyValue } from "../api";
 import { SuggestingInput } from "../ui/SuggestingInput";
 import type { Format } from "./formatting";
+import { Select } from "../ui/Select";
 
 type Props = {
   format: Format;
@@ -136,11 +137,11 @@ export function PropertiesTable({ format, block, onWrite, onEditAsText }: Props)
                 value={property.value}
                 onChange={(value) => replace(index, { ...property, value, raw: null })}
               />
-              <select
+              <Select
                 aria-label={`Type of ${property.key}`}
                 value={KINDS.find((k) => k.kind === property.value.type)?.label}
-                onChange={(event) => {
-                  const kind = KINDS.find((k) => k.label === event.target.value)!.kind;
+                onChange={(value) => {
+                  const kind = KINDS.find((k) => k.label === value)!.kind;
                   replace(index, { ...property, value: convert(property.value, kind), raw: null });
                 }}
                 className="cm-property-type"
@@ -148,7 +149,7 @@ export function PropertiesTable({ format, block, onWrite, onEditAsText }: Props)
                 {KINDS.map(({ label }) => (
                   <option key={label}>{label}</option>
                 ))}
-              </select>
+              </Select>
             </>
           )}
           <button

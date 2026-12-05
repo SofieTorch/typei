@@ -54,6 +54,18 @@ describe("Updates", () => {
     expect(api.showMessage).not.toHaveBeenCalled();
   });
 
+  it("if the new version can't be put in place (the password wasn't given, on Linux), says why", async () => {
+    vi.mocked(api.prepareUpdate).mockResolvedValue("0.2.0");
+    vi.mocked(api.restartApp).mockRejectedValue("Request dismissed");
+    render(<App />);
+    await screen.findByText("Typei 0.2.0 is ready");
+
+    await userEvent.click(screen.getByRole("button", { name: "Restart" }));
+
+    await vi.waitFor(() => expect(api.showMessage).toHaveBeenCalledWith("Couldn't install Typei 0.2.0: Request dismissed"));
+    expect(note()).toBeInTheDocument();
+  });
+
   it("the note can be put away until the next time", async () => {
     vi.mocked(api.prepareUpdate).mockResolvedValue("0.2.0");
     render(<App />);

@@ -4,6 +4,7 @@ import * as api from "../api";
 import type { EditorSettings, ExplorerLayout } from "../api";
 import { SYSTEM_CODE_FONT } from "../ui/codeFont";
 import { IconButton } from "../ui/IconButton";
+import { Select } from "../ui/Select";
 
 type Props = {
   settings: EditorSettings;
@@ -136,10 +137,10 @@ function CodeFont({ fonts, value, onChange }: { fonts: string[]; value: string |
         </div>
         <div className="text-xs text-neutral-500">For Typst's code, code blocks and inline code.</div>
       </div>
-      <select
+      <Select
         aria-labelledby={id}
         value={value ?? ""}
-        onChange={(event) => onChange(event.target.value || null)}
+        onChange={(value) => onChange(value || null)}
         className="w-40 shrink-0 rounded-md bg-neutral-100 px-2 py-1 text-xs text-neutral-800 outline-none focus:ring-1 focus:ring-neutral-300"
       >
         <option value="">JetBrains Mono (default)</option>
@@ -155,7 +156,7 @@ function CodeFont({ fonts, value, onChange }: { fonts: string[]; value: string |
             ))}
           </optgroup>
         )}
-      </select>
+      </Select>
     </div>
   );
 }

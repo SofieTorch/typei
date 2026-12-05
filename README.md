@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SofieTorch/typei/releases/latest"><strong>Download for macOS</strong></a>
+  <a href="https://github.com/SofieTorch/typei/releases/latest"><strong>Download for macOS and Linux</strong></a>
   ·
   <a href="#features">Features</a>
   ·
@@ -70,10 +70,27 @@
 
 ## Download
 
-Get the latest version from the [releases page](https://github.com/SofieTorch/typei/releases/latest). Typei runs on macOS, on Apple Silicon and Intel Macs. It checks for new versions and updates itself.
+Get the latest version from the [releases page](https://github.com/SofieTorch/typei/releases/latest). Typei checks for new versions and updates itself.
+
+### macOS
+
+One app for Apple Silicon and Intel Macs: download the `.dmg`.
 
 > [!NOTE]
 > Typei isn't signed with an Apple Developer ID yet, so macOS stops it the first time it's opened. If that happens, go to **System Settings › Privacy & Security** and click **Open Anyway** next to Typei's name. You only need to do this once.
+
+### Linux
+
+For 64-bit Intel and AMD computers. Pick the download for your distribution:
+
+- **Debian, Ubuntu, Linux Mint, Pop!_OS:** the `.deb`. Open it to install, or run `sudo apt install ./Typei_*.deb`.
+- **Fedora, openSUSE:** the `.rpm`. Open it to install, or run `sudo dnf install ./Typei-*.rpm`.
+- **Any other distribution (Arch, for example):** the `.AppImage`. It's a bigger download because it includes everything it needs. Make it executable (`chmod +x Typei_*.AppImage`), then run it.
+
+Installing the `.deb` or `.rpm` adds Typei to your apps menu. When Typei updates itself, it asks for your password if it was installed from one of these.
+
+> [!NOTE]
+> On Ubuntu 22.04 and newer, the AppImage needs FUSE, which isn't installed by default: run `sudo apt install libfuse2` (on Ubuntu 24.04, `libfuse2t64`). The `.deb` doesn't need it.
 
 ## Coming from Obsidian
 
@@ -100,6 +117,19 @@ You need:
   ```
 
 - On macOS, Xcode's command-line tools. Xcode 26 is only needed to change the app's icon (`npm run icons`).
+- On Linux, WebKitGTK and the tools to build with it (the window is drawn with it). On Debian and Ubuntu:
+
+  ```bash
+  sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev librsvg2-dev
+  ```
+
+  On Arch:
+
+  ```bash
+  sudo pacman -Syu --needed webkit2gtk-4.1 base-devel curl wget file openssl librsvg
+  ```
+
+  For other distributions, see [Tauri's list](https://tauri.app/start/prerequisites/#linux).
 
 Then:
 
@@ -108,7 +138,10 @@ npm install
 npm run tauri dev
 ```
 
-To build the app itself, run `npm run tauri build`. The app ends up in `src-tauri/target/release/bundle/`.
+To build the app itself, run `npm run tauri build`. The app ends up in `src-tauri/target/release/bundle/`: on Linux, as an AppImage, a `.deb` and an `.rpm`.
+
+> [!TIP]
+> On Linux, if the window opens blank or the app crashes at start (it happens with some graphics drivers, NVIDIA's especially), run it with `WEBKIT_DISABLE_DMABUF_RENDERER=1`, for example `WEBKIT_DISABLE_DMABUF_RENDERER=1 npm run tauri dev`.
 
 Typei is built with [Tauri](https://tauri.app), [React](https://react.dev), [CodeMirror](https://codemirror.net), [Typst](https://typst.app) and [pdf.js](https://mozilla.github.io/pdf.js/).
 
