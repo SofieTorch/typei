@@ -190,7 +190,7 @@ export function NotePicker({
             onMouseEnter={() => setActive(i)}
             onClick={() => onPick(o.choice, query)}
             className={`flex cursor-default items-baseline gap-2 rounded-md px-2 py-1.5 ${i === chosen ? "bg-neutral-100" : ""} ${
-              "newNote" in o.choice ? "mt-1 border-t border-neutral-100 text-sky-700" : "text-neutral-800"
+              "newNote" in o.choice ? "mt-1 border-t border-neutral-100 text-accent-700" : "text-neutral-800"
             }`}
           >
             {"file" in o.choice ? (

@@ -154,8 +154,8 @@ function intoColumns(key: "ArrowRight" | "ArrowDown" | "ArrowLeft" | "ArrowUp") 
     const head = selection.head;
     const line = note.state.doc.lineAt(head);
     for (const block of findColumns(note.state.doc.toString())) {
-      // Only line breaks between (one, or the hidden blank line between paragraphs).
-      const touching = (from: number, to: number) => from < to && /^\n[ \t]*\n?$/.test(note.state.doc.sliceString(from, to));
+      // Only a line break between (from a blank line next to them, the arrow goes onto it first).
+      const touching = (from: number, to: number) => from < to && note.state.doc.sliceString(from, to) === "\n";
       const before =
         block.from > 0 &&
         (key === "ArrowRight"

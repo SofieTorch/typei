@@ -206,13 +206,13 @@ describe("Selecting with the mouse", () => {
     expect(several()).toEqual(["Aims.typ", "Ideas.typ"]);
   });
 
-  it("several selected rows are light blue, without the outline a single one has", async () => {
+  it("several selected rows are tinted with the accent colour (the logo's yellow), without the outline a single one has", async () => {
     await openWorkspace();
 
     select("Papers", "Ideas.typ");
 
     for (const look of [row("Papers"), row("Ideas.typ").closest("li")!]) {
-      expect(look).toHaveClass("bg-sky-50");
+      expect(look).toHaveClass("bg-accent-100");
       expect(look).not.toHaveClass("ring-1");
     }
   });

@@ -46,7 +46,7 @@ export function FindBar({ query, onQuery, count, current, onNext, onPrevious, on
       onClose();
     }
   };
-  const fieldClass = "h-6 min-w-0 flex-1 rounded border border-neutral-200 bg-white px-1.5 text-xs text-neutral-800 outline-none focus:border-sky-400";
+  const fieldClass = "h-6 min-w-0 flex-1 rounded border border-neutral-200 bg-white px-1.5 text-xs text-neutral-800 outline-none focus:border-accent-500";
 
   return (
     <div

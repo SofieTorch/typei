@@ -27,6 +27,7 @@ import {
 } from "../editor/noteLinks";
 import { noteFormat } from "../editor/formatting";
 import { setImageProblemReporter } from "../editor/images";
+import { redrawBlocksReadingFiles } from "../editor/mathsPictures";
 import { type Command, CommandPalette } from "./CommandPalette";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { SettingsDialog } from "./SettingsDialog";
@@ -39,7 +40,7 @@ import { followed, just, outermost, type Selection, without } from "../explorer/
 import { isMac } from "../ui/platform";
 import type { FindAt } from "./PdfView";
 import type { Match } from "../explorer/searchWorkspace";
-import { UNDO_IN_FIELD } from "../editor/TableGrid";
+import { UNDO_IN_FIELD } from "../editor/tableToolbar";
 import { SHOW_SUGGESTIONS } from "../ui/SuggestingInput";
 import { FileHistory } from "./fileHistory";
 import { GraphView } from "./GraphView";
@@ -80,6 +81,7 @@ import {
 } from "./navigation";
 import { PdfView, UNDO_IN_READER } from "./PdfView";
 import { NotebookView } from "../notebook/NotebookView";
+import { DataView } from "./DataView";
 import { ImageView } from "./ImageView";
 import { BoardView } from "../board/BoardView";
 
@@ -88,6 +90,14 @@ const SAVE_PROBLEM = "Couldn't save the note:";
 const fileName = (path: string) => path.split("/").pop()!;
 /** A note's name as the user types it: without folder or extension. */
 const nameOf = (path: string) => fileName(path).replace(/\.[^.]*$/, "");
+/** When a file in the explorer's list last changed. */
+function modifiedOf(entries: FileEntry[], path: string): number | undefined {
+  for (const entry of entries) {
+    if (entry.path === path) return entry.modified ?? undefined;
+    if (entry.kind === "folder" && path.startsWith(`${entry.path}/`)) return modifiedOf(entry.children, path);
+  }
+  return undefined;
+}
 
 export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
   const [layout, setLayout] = useState<ExplorerLayout | null>(null);
@@ -283,7 +293,11 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
   useEffect(() => {
     loadFiles();
     // Files made, renamed or deleted outside the app show up (or go) by themselves.
-    const unlisten = api.onFilesChanged(() => loadFiles());
+    // (A file a drawn block reads, like a CSV file, may have changed: those blocks are drawn again.)
+    const unlisten = api.onFilesChanged(() => {
+      loadFiles();
+      redrawBlocksReadingFiles();
+    });
     // In an Obsidian vault, [[ writes wikilinks.
     api.usesWikilinks().then(setLinkStyle, () => setLinkStyle(false));
     return () => {
@@ -391,7 +405,7 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
     const tab = to.tab;
     if (tab.kind === "graph") return "Graph";
     if (tab.kind === "pdf") return paperTitles.get(tab.path) ?? fileName(tab.path);
-    return tab.kind === "image" ? fileName(tab.path) : nameOf(tab.path);
+    return tab.kind === "image" || tab.kind === "data" ? fileName(tab.path) : nameOf(tab.path);
   }
   // (Zotero's papers, for the [[ and @ lists, are read again once Zotero changes, and the papers
   // cited brought up to date.)
@@ -1330,7 +1344,7 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
                 ? "Graph"
                 : tab.kind === "pdf"
                   ? (paperTitles.get(tab.path) ?? fileName(tab.path))
-                  : tab.kind === "image"
+                  : tab.kind === "image" || tab.kind === "data"
                   ? fileName(tab.path)
                   : nameOf(tab.path)
             }
@@ -1364,6 +1378,8 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
                 />
               ) : tab.kind === "image" ? (
                 <ImageView key={tab.path} path={tab.path} version={saves} />
+              ) : tab.kind === "data" ? (
+                <DataView key={tab.path} path={tab.path} autosave={autosave} modified={modifiedOf(files ?? [], tab.path)} />
               ) : tab.kind === "notebook" ? (
                 <NotebookView
                   key={tab.path}

@@ -37,7 +37,15 @@ const markFor = (look: string) => {
 
 /** The highlights in a note: each piece of syntax's look, and a called function's name. */
 function highlights(text: string): DecorationSet {
-  if (!typstParserLoaded()) return Decoration.none;
+  return Decoration.set(findHighlights(text), true);
+}
+
+/** The last note's highlights (the writing view asks again each time the cursor moves). */
+let lastHighlights: { text: string; found: Ranged<Decoration>[] } | null = null;
+
+function findHighlights(text: string): Ranged<Decoration>[] {
+  if (!typstParserLoaded()) return [];
+  if (lastHighlights?.text === text) return lastHighlights.found;
   const found: Ranged<Decoration>[] = [];
   const visit = (node: SyntaxNode) => {
     const look = LOOKS[node.kind];
@@ -53,7 +61,15 @@ function highlights(text: string): DecorationSet {
     node.children.forEach(visit);
   };
   visit(parseTypst(text));
-  return Decoration.set(found, true);
+  lastHighlights = { text, found };
+  return found;
+}
+
+/** The highlights between `from` and `to` (cut to fit), for the piece of code the cursor is in. */
+export function typstHighlightsIn(text: string, from: number, to: number): Ranged<Decoration>[] {
+  return findHighlights(text)
+    .filter((mark) => mark.from < to && mark.to > from)
+    .map((mark) => mark.value.range(Math.max(mark.from, from), Math.min(mark.to, to)));
 }
 
 const highlighter = ViewPlugin.fromClass(
@@ -71,14 +87,8 @@ const highlighter = ViewPlugin.fromClass(
 
 const MONO = CODE_FONT;
 
-const theme = EditorView.theme({
-  "&": { fontSize: "13px", color: "#262626" },
-  "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: MONO, lineHeight: "1.6", overflow: "visible !important" },
-  ".cm-content": { fontFamily: MONO, padding: "0" },
-  ".cm-gutters": { backgroundColor: "transparent", border: "none", color: "#c4c4c4", paddingRight: "8px" },
-  ".cm-activeLine": { backgroundColor: "rgba(0, 0, 0, 0.025)" },
-  ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#737373" },
+/** Each look's colours, here and in the writing view (where the cursor is in a piece of code). */
+export const TYPST_COLOURS = {
   ".cm-typst-keyword": { color: "#c026d3" },
   ".cm-typst-function": { color: "#2563eb" },
   ".cm-typst-constant": { color: "#c2410c" },
@@ -94,6 +104,17 @@ const theme = EditorView.theme({
   ".cm-typst-link": { color: "#0b6e99", textDecoration: "underline", textUnderlineOffset: "2px" },
   ".cm-typst-marker": { color: "#c2410c" },
   ".cm-typst-escape": { color: "#a16207" },
+};
+
+const theme = EditorView.theme({
+  "&": { fontSize: "13px", color: "#262626" },
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: MONO, lineHeight: "1.6", overflow: "visible !important" },
+  ".cm-content": { fontFamily: MONO, padding: "0" },
+  ".cm-gutters": { backgroundColor: "transparent", border: "none", color: "#c4c4c4", paddingRight: "8px" },
+  ".cm-activeLine": { backgroundColor: "rgba(0, 0, 0, 0.025)" },
+  ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#737373" },
+  ...TYPST_COLOURS,
 });
 
 /** The code view's editing features: line numbers, Typst's highlighting, brackets matched. */

@@ -1,18 +1,50 @@
-// Which table is open in the table editor, if any. While writing, tables are shown as Typst draws
-// them; clicking one opens it in the editor, and leaving it shows the picture again.
+// Which tables are typed in a note, so their picture's toolbar can change them (tableToolbar.tsx):
+// those the backend reads. Kept here, so the note can be drawn without waiting.
 
-import { StateEffect, StateField } from "@codemirror/state";
+import * as api from "../api";
 
-/** Opens the table starting at this position in the editor (null closes it). */
-export const editTableAt = StateEffect.define<number | null>({
-  map: (at, mapping) => (at === null ? null : mapping.mapPos(at, -1)),
-});
+type Read = api.TableCells | { error: string };
 
-/** Where the table being edited starts (it moves along as the note changes), or null. */
-export const editingTable = StateField.define<number | null>({
-  create: () => null,
-  update: (at, transaction) => {
-    for (const effect of transaction.effects) if (effect.is(editTableAt)) return effect.value;
-    return at === null ? null : transaction.changes.mapPos(at, -1);
-  },
-});
+// What each table's cells were read as, so they're only read once per version of the table.
+const reads = new Map<string, Read>();
+const reading = new Map<string, Promise<Read>>();
+const readListeners = new Set<() => void>();
+
+/** Reads a table's cells (once per version of it). */
+export function readCells(source: string): Promise<Read> {
+  const done = reads.get(source);
+  if (done) return Promise.resolve(done);
+  let read = reading.get(source);
+  if (!read) {
+    read = api.readTable(source).then(
+      (cells): Read => cells,
+      (reason): Read => ({ error: String(reason) }),
+    );
+    reading.set(source, read);
+    read.then((result) => {
+      reads.set(source, result);
+      reading.delete(source);
+      readListeners.forEach((listener) => listener());
+    });
+  }
+  return read;
+}
+
+/** A table's cells if they're read already (undefined while they're read: told by `onTablesRead`). */
+export function tableCellsNow(source: string): Read | undefined {
+  const done = reads.get(source);
+  if (!done) void readCells(source);
+  return done;
+}
+
+/** Told when a table's cells were read. */
+export function onTablesRead(listener: () => void) {
+  readListeners.add(listener);
+  return () => readListeners.delete(listener);
+}
+
+/** Forgets what tables were read as (for tests, which each use their own fake backend). */
+export function forgetTableReads() {
+  reads.clear();
+  reading.clear();
+}

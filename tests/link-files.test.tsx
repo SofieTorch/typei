@@ -20,7 +20,7 @@ let disk: string[];
 beforeEach(() => {
   setUpFakeBackend();
   vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
-  disk = ["Papers/Survey.url", "Demo.html", "Ideas.typ", "Old.HTM", "Typst.webloc", "data.csv"];
+  disk = ["Papers/Survey.url", "Demo.html", "Ideas.typ", "Old.HTM", "Typst.webloc", "data.xlsx"];
   const inside = (name: string) => disk.filter((path) => path.startsWith(`${name}/`)).map(file);
   vi.mocked(api.listFiles).mockImplementation(async () => [folder("Papers", inside("Papers")), ...disk.filter((path) => !path.includes("/")).map(file)]);
   vi.mocked(api.createLink).mockImplementation(async (into, name) => {
@@ -85,7 +85,7 @@ describe("Clicking in the explorer", () => {
   it("other files the app doesn't show aren't opened", async () => {
     await openWorkspace();
 
-    await userEvent.click(row("data.csv"));
+    await userEvent.click(row("data.xlsx"));
 
     expect(api.openFile).not.toHaveBeenCalled();
     expect(api.openLink).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("Pasting an address in the explorer", () => {
 
   it("pasting while typing a name is just text", async () => {
     await openWorkspace();
-    fireEvent.doubleClick(row("data.csv"));
+    fireEvent.doubleClick(row("data.xlsx"));
 
     paste(screen.getByRole("textbox", { name: "File name" }), "https://typst.app");
 

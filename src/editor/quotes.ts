@@ -218,8 +218,6 @@ const folds = StateField.define<Folds>({
 
 const theme = EditorView.theme({
   ".cm-blockquote-plain": { color: "#525252" },
-  // A paragraph's gap above it isn't part of the quote.
-  ".cm-line.cm-paragraph-start.cm-blockquote": { "--quote-gap": "0.45em" },
   ".cm-callout-title": { color: "var(--callout)", fontWeight: "600" },
   ".cm-callout-icon": { display: "inline-block", verticalAlign: "-0.15em", marginRight: "0.4em", lineHeight: "1" },
   ".cm-callout-icon svg": { display: "block" },

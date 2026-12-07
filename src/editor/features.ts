@@ -5,7 +5,9 @@ import type { Format } from "./formatting";
 import { blockHandles } from "./blockHandles";
 import { checklists } from "./checklists";
 import { citationSource, shownCitations } from "./citations";
+import { codeBlockScroll } from "./codeBlockScroll";
 import { codeBlocks } from "./codeBlocks";
+import { dataDrops } from "./dataDrops";
 import { columnBlocks } from "./columns";
 import { drawnBlocks } from "./drawnBlocks";
 import { noteEmbeds } from "./embeds";
@@ -18,9 +20,9 @@ import { followNoteLinks, noteLinkSource } from "./noteLinks";
 import { paragraphs } from "./paragraphs";
 import { propertiesField } from "./propertiesField";
 import { quotes } from "./quotes";
+import { renaming } from "./renaming";
 import { formatToolbar } from "./selectionToolbar";
 import { slashMenu } from "./slashMenu";
-import { tableBar } from "./tableBar";
 import { suggestions, typstSuggestions } from "./typstSuggestions";
 
 /**
@@ -41,10 +43,10 @@ export function editorFeatures(
       codeBlocks(format),
       images(format),
       typst ? drawnBlocks() : [noteEmbeds(), mathsBlocks(), quotes()],
+      typst ? codeBlockScroll() : [],
       followNoteLinks(format),
       typst ? shownCitations() : [],
-      // (Paragraphs as in the note's editor, even where it's only shown: the blank line between two is hidden.)
-      paragraphs(format, { readOnly }),
+      paragraphs(format),
       readOnly
         ? []
         : [
@@ -77,7 +79,9 @@ export function editorFeatures(
     images(format),
     blockHandles(format),
     typst ? drawnBlocks() : [noteEmbeds(), mathsBlocks(), quotes()],
-    typst ? tableBar() : [],
+    typst ? codeBlockScroll() : [],
+    typst ? renaming() : [],
+    typst ? dataDrops() : [],
     followNoteLinks(format),
     typst ? shownCitations() : [],
     typst

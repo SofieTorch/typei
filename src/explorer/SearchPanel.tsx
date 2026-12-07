@@ -91,7 +91,7 @@ export function SearchPanel({ files, focusSignal, onOpen, onClose }: Props) {
             event.preventDefault();
             onClose();
           }}
-          className="h-7 w-full rounded border border-neutral-200 bg-white px-2 text-sm text-neutral-800 outline-none focus:border-sky-400"
+          className="h-7 w-full rounded border border-neutral-200 bg-white px-2 text-sm text-neutral-800 outline-none focus:border-accent-500"
         />
       </div>
       <section aria-label="Search results" className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">

@@ -67,7 +67,7 @@ describe("The / menu", () => {
     await userEvent.keyboard("/");
 
     // (Image, last in Insert, is the app's own: see tests/image-suggestions.test.tsx.)
-    expect(await offered()).toEqual(["Heading 1", "Bold", "Display equation", "Table", "Image"]);
+    expect(await offered()).toEqual(["Heading 1", "Bold", "Display equation", "Table", "Image", "Table from a CSV file"]);
     expect(api.slashCommands).toHaveBeenCalledWith("typst");
   });
 
@@ -86,7 +86,7 @@ describe("The / menu", () => {
     await openNote();
 
     await userEvent.keyboard("/tab");
-    expect(await offered()).toEqual(["Table"]);
+    expect(await offered()).toEqual(["Table", "Table from a CSV file"]);
 
     await userEvent.keyboard("{Backspace}{Backspace}{Backspace}math");
     await vi.waitFor(async () => expect(await offered()).toEqual(["Display equation"]));

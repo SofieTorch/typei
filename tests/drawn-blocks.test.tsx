@@ -1,5 +1,5 @@
-// Tables, figures and grids drawn in the writing view, like maths: written as their own block,
-// they're shown as Typst draws them, and as code while the cursor is in them.
+// Tables, figures and grids drawn in the writing view, like a notebook's cells: written as their
+// own block, their code stays, with what Typst draws from it under it.
 
 import { EditorView } from "@codemirror/view";
 import { act, render, screen, within } from "@testing-library/react";
@@ -70,59 +70,77 @@ async function openNote(name = "Paper.typ") {
   return screen.findByRole("textbox", { name });
 }
 
+/** Like a notebook's cells: the code stays as it's written, with what Typst draws from it under it. */
 describe("Drawn blocks in the editor", () => {
-  it("a table is shown as Typst draws it", async () => {
+  it("a table's code stays, with the table as Typst draws it under it", async () => {
     const editor = await openNote();
 
     expect(await within(editor).findByRole("img", { name: "Table" })).toBeInTheDocument();
-    expect(api.renderBlock).toHaveBeenCalledWith(TABLE);
-    expect(editor).not.toHaveTextContent("columns: 2");
-  });
-
-  it("clicking it shows its code, to edit", async () => {
-    const editor = await openNote();
-    const table = await within(editor).findByRole("img", { name: "Table" });
-
-    await userEvent.click(table);
-
-    expect(within(editor).queryByRole("img", { name: "Table" })).not.toBeInTheDocument();
+    expect(api.renderBlock).toHaveBeenCalledWith(TABLE, "", "Paper.typ");
     expect(editor).toHaveTextContent("columns: 2");
+    // (Under it: after its last line.)
+    const picture = within(editor).getByRole("img", { name: "Table" }).closest(".cm-drawn-block")!;
+    expect(picture.previousElementSibling).toHaveTextContent(")");
   });
 
-  it("moving the cursor into it shows its code too, and leaving draws it again", async () => {
+  it("the cursor goes through its code like any other lines, and the picture stays", async () => {
     const editor = await openNote();
     await within(editor).findByRole("img", { name: "Table" });
     const view = EditorView.findFromDOM(editor)!;
-
     act(() => {
       view.focus();
-      view.dispatch({ selection: { anchor: "Intro.\n#tab".length } });
+      view.dispatch({ selection: { anchor: "Intro.\n#table(".length } });
     });
-    expect(editor).toHaveTextContent("columns: 2");
+    const line = () => view.state.doc.lineAt(view.state.selection.main.head).text;
 
-    act(() => view.dispatch({ selection: { anchor: 0 } }));
-    expect(await within(editor).findByRole("img", { name: "Table" })).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(line()).toBe("  columns: 2,");
+
+    act(() => view.dispatch({ selection: { anchor: "Intro.\n".length + TABLE.length } }));
+    await userEvent.keyboard("{ArrowRight}");
+    expect(line()).toBe("After.");
+    expect(within(editor).getByRole("img", { name: "Table" })).toBeInTheDocument();
   });
 
-  it("if Typst can't draw it, its code stays visible, so its mistake can be seen and fixed", async () => {
+  it("changed, it's drawn again once typing pauses, its old picture shown meanwhile", async () => {
+    const editor = await openNote();
+    await within(editor).findByRole("img", { name: "Table" });
+    const view = EditorView.findFromDOM(editor)!;
+    const changed = TABLE.replace("[2017]", "[2018]");
+
+    act(() => view.dispatch({ changes: { from: "Intro.\n".length, to: "Intro.\n".length + TABLE.length, insert: changed } }));
+
+    expect(within(editor).getByRole("img", { name: "Table" })).toBeInTheDocument();
+    expect(api.renderBlock).not.toHaveBeenCalledWith(changed, "", "Paper.typ");
+    await vi.waitFor(() => expect(api.renderBlock).toHaveBeenCalledWith(changed, "", "Paper.typ"));
+  });
+
+  it("if Typst can't draw it, its mistake is shown under its code", async () => {
     vi.mocked(api.renderBlock).mockRejectedValue("Unknown variable: bleu.");
     const editor = await openNote();
 
-    await vi.waitFor(() => expect(api.renderBlock).toHaveBeenCalled());
-
-    await vi.waitFor(() => expect(editor).toHaveTextContent("columns: 2"));
+    expect(await within(editor).findByText("Unknown variable: bleu.")).toBeInTheDocument();
+    expect(editor).toHaveTextContent("columns: 2");
     expect(within(editor).queryByRole("img", { name: "Table" })).not.toBeInTheDocument();
   });
 
-  it("a line is shown as Typst draws it, and as code when clicked", async () => {
+  it("a line is drawn under its code too", async () => {
     notes["Paper.typ"] = "Above\n#line(length: 100%)\nBelow";
     const editor = await openNote();
 
-    const line = await within(editor).findByRole("img", { name: "Line" });
-    expect(api.renderBlock).toHaveBeenCalledWith("#line(length: 100%)");
-
-    await userEvent.click(line);
+    expect(await within(editor).findByRole("img", { name: "Line" })).toBeInTheDocument();
+    expect(api.renderBlock).toHaveBeenCalledWith("#line(length: 100%)", "", "Paper.typ");
     expect(editor).toHaveTextContent("#line(length: 100%)");
+  });
+
+  it("clicking a figure's picture puts the cursor in its code", async () => {
+    notes["Paper.typ"] = "Above\n#figure(rect(), caption: [A box])\nBelow";
+    const editor = await openNote();
+    const view = EditorView.findFromDOM(editor)!;
+
+    await userEvent.click(await within(editor).findByRole("img", { name: "Figure" }));
+
+    expect(view.state.selection.main.head).toBe("Above\n#".length);
   });
 
   it("Markdown notes don't draw Typst blocks", async () => {

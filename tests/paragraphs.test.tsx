@@ -1,10 +1,7 @@
-// Paragraphs in Typst, like Notion's blocks: Enter starts a new paragraph, which is a blank line
-// between them. The editor hides that blank line: the new paragraph shows on the next line, a
-// little apart, and the cursor goes over the hidden line as if it weren't there. Shift+Enter is a
-// line break within the paragraph. Lists and code blocks keep their own Enter.
-//
-// Markdown notes are as in Obsidian: Enter is one line break, and the note shows the lines its file
-// has, blank ones too. (Where a Markdown note is only shown, in an embed, say, they're hidden.)
+// Lines in a note, as in Obsidian, in Typst and Markdown notes alike: Enter is one line break,
+// and the note shows the lines its file has, blank ones too (a paragraph break in Typst is a blank
+// line you type yourself). Lists, quotes and code blocks keep their own Enter. Where a note is only
+// shown (in an embed, or on a card), its blank lines are shown too.
 
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -44,70 +41,36 @@ function cursorAt(view: EditorView, at: number) {
   });
 }
 
-describe.each(["Paper.typ"])("Paragraphs in %s", (name) => {
-  it("Enter starts a new paragraph: a blank line in the note", async () => {
-    const { view } = await openNote(name);
-    cursorAt(view, text(view).length);
-
-    await userEvent.keyboard("{Enter}");
-    act(() => view.dispatch(view.state.replaceSelection("Second.")));
-
-    expect(text(view)).toBe("First.\n\nSecond.");
-  });
-
-  it("the blank line between two paragraphs isn't shown", async () => {
-    notes[name] = "First.\n\nSecond.";
-    const { editor } = await openNote(name);
-
-    const lines = [...editor.querySelectorAll(".cm-line")].map((line) => line.textContent);
-    expect(lines).toEqual(["First.", "Second."]);
-    expect(editor.querySelectorAll(".cm-line")[1]).toHaveClass("cm-paragraph-start");
-  });
-
-  it("more blank lines show as empty lines (one fewer)", async () => {
-    notes[name] = "First.\n\n\nSecond.";
-    const { editor } = await openNote(name);
-
-    const lines = [...editor.querySelectorAll(".cm-line")].map((line) => line.textContent);
-    expect(lines).toEqual(["First.", "", "Second."]);
-  });
-
+describe.each(["Paper.typ", "Todo.md"])("Lines in %s, as in Obsidian", (name) => {
+  const typst = name.endsWith(".typ");
   const shownLines = (editor: HTMLElement) =>
     [...editor.querySelectorAll(".cm-content > .cm-line")].map((line) => line.textContent);
 
-  it("Enter at the end of the note shows one new, empty line", async () => {
-    const { editor, view } = await openNote(name);
+  it("Enter is one line break", async () => {
+    const { view } = await openNote(name);
     cursorAt(view, text(view).length);
 
-    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{Enter}Second.{Enter}{Enter}Third.");
 
-    expect(shownLines(editor)).toEqual(["First.", ""]);
+    expect(text(view)).toBe("First.\nSecond.\n\nThird.");
   });
 
-  it("Enter at the end of a paragraph before another shows one new, empty line, ready to type in", async () => {
-    notes[name] = "First.\n\nSecond.";
-    const { editor, view } = await openNote(name);
-    cursorAt(view, "First.".length);
-
-    await userEvent.keyboard("{Enter}");
-    expect(shownLines(editor)).toEqual(["First.", "", "Second."]);
-
-    act(() => view.dispatch(view.state.replaceSelection("New.")));
-    expect(text(view)).toBe("First.\n\nNew.\n\nSecond.");
-    expect(shownLines(editor)).toEqual(["First.", "New.", "Second."]);
-  });
-
-  it("⌫ at the start of a paragraph after an empty one removes the empty one", async () => {
-    notes[name] = "First.\n\n\n\nSecond.";
+  it("Enter in the middle of a line breaks it there, replacing what's selected, and styles stay as written", async () => {
+    notes[name] = typst ? "One *two three* four" : "One **two three** four";
     const { view } = await openNote(name);
-    cursorAt(view, text(view).indexOf("Second."));
+    const at = text(view).indexOf(" three");
+    act(() => {
+      view.focus();
+      view.dispatch({ selection: { anchor: at, head: at + 1 } });
+    });
 
-    await userEvent.keyboard("{Backspace}");
+    await userEvent.keyboard("{Enter}");
 
-    expect(text(view)).toBe("First.\n\nSecond.");
+    expect(text(view)).toBe(typst ? "One *two\nthree* four" : "One **two\nthree** four");
+    expect(head(view)).toBe(at + 1);
   });
 
-  it("Shift+Enter is a line break within the paragraph", async () => {
+  it("Shift+Enter is a line break too", async () => {
     const { view } = await openNote(name);
     cursorAt(view, text(view).length);
 
@@ -116,105 +79,54 @@ describe.each(["Paper.typ"])("Paragraphs in %s", (name) => {
     expect(text(view)).toBe("First.\n");
   });
 
-  it("← from the start of a paragraph goes straight to the end of the one before", async () => {
-    notes[name] = "First.\n\nSecond.";
-    const { view } = await openNote(name);
-    cursorAt(view, "First.\n\n".length);
+  it("blank lines are shown, and the lines after them aren't moved apart", async () => {
+    notes[name] = "First.\n\nSecond.\n\n\nThird.";
+    const { editor } = await openNote(name);
 
-    await userEvent.keyboard("{ArrowLeft}");
-
-    expect(head(view)).toBe("First.".length);
+    expect(shownLines(editor)).toEqual(["First.", "", "Second.", "", "", "Third."]);
+    expect(editor.querySelector(".cm-paragraph-start")).toBeNull();
   });
 
-  it("→ from the end of a paragraph goes straight to the start of the next", async () => {
+  it("the cursor stops on a blank line, and ⌫ takes one line break", async () => {
+    notes[name] = "First.\n\nSecond.";
+    const { view } = await openNote(name);
+    cursorAt(view, 7);
+    expect(head(view)).toBe(7);
+
+    cursorAt(view, 8);
+    await userEvent.keyboard("{Backspace}");
+
+    expect(text(view)).toBe("First.\nSecond.");
+    expect(head(view)).toBe(7);
+  });
+
+  it("→ from the end of a line goes onto the blank line after it", async () => {
     notes[name] = "First.\n\nSecond.";
     const { view } = await openNote(name);
     cursorAt(view, "First.".length);
 
     await userEvent.keyboard("{ArrowRight}");
 
-    expect(head(view)).toBe("First.\n\n".length);
+    expect(head(view)).toBe("First.\n".length);
   });
 
-  it("the cursor never stays on a hidden blank line (like after End): it goes to the end of the paragraph", async () => {
+  it("Delete at the end of a line before a blank one takes one line break", async () => {
     notes[name] = "First.\n\nSecond.";
     const { view } = await openNote(name);
-
-    cursorAt(view, "First.\n".length);
-
-    expect(head(view)).toBe("First.".length);
-  });
-
-  it("…and on the hidden line after an empty paragraph, to the empty paragraph", async () => {
-    notes[name] = "First.\n\n\n\nSecond.";
-    const { view } = await openNote(name);
-
-    cursorAt(view, "First.\n\n\n".length);
-
-    expect(head(view)).toBe("First.\n\n".length);
-  });
-
-  it("a click past the end of a paragraph's last line puts the cursor at its end, not on the next paragraph", async () => {
-    notes[name] = "First.\n\nSecond.";
-    const { editor, view } = await openNote(name);
-    cursorAt(view, text(view).length);
-    // (Past the line's end, the click lands on the hidden blank line after it.)
-    vi.spyOn(view, "posAtCoords").mockReturnValue("First.\n".length);
-
-    await userEvent.pointer({ keys: "[MouseLeft]", target: editor.querySelector(".cm-line")! });
-
-    expect(head(view)).toBe("First.".length);
-  });
-
-  it("a paragraph after an empty one keeps its own line, and its style", async () => {
-    notes[name] = name.endsWith(".typ") ? "First.\n\n\n\n== Basics" : "First.\n\n\n\n## Basics";
-    const { editor } = await openNote(name);
-
-    const lines = [...editor.querySelectorAll(".cm-content > .cm-line")];
-    expect(lines.map((line) => line.textContent?.replace(/^=+ |^#+ /, ""))).toEqual(["First.", "", "Basics"]);
-    expect(lines[2].className).toMatch(/heading/);
-  });
-
-  it("⌫ at the start of a paragraph joins it to the one before", async () => {
-    notes[name] = "First.\n\nSecond.";
-    const { view } = await openNote(name);
-    cursorAt(view, "First.\n\n".length);
-
-    await userEvent.keyboard("{Backspace}");
-
-    expect(text(view)).toBe("First.Second.");
-  });
-
-  it("Enter inside bold splits it: each paragraph keeps its bold part", async () => {
-    notes[name] = name.endsWith(".typ") ? "*Hello world*" : "**Hello world**";
-    const { view } = await openNote(name);
-    const mark = name.endsWith(".typ") ? "*" : "**";
-    cursorAt(view, `${mark}Hello `.length);
-
-    await userEvent.keyboard("{Enter}");
-    act(() => view.dispatch(view.state.replaceSelection("big ")));
-
-    expect(text(view)).toBe(`${mark}Hello ${mark}\n\n${mark}big world${mark}`);
-  });
-
-  it("⌫ at the start of the second part joins them back into one bold text", async () => {
-    notes[name] = name.endsWith(".typ") ? "*Hello *\n\n*world*" : "**Hello **\n\n**world**";
-    const { view } = await openNote(name);
-    cursorAt(view, text(view).lastIndexOf(name.endsWith(".typ") ? "*world" : "**world"));
-
-    await userEvent.keyboard("{Backspace}");
-
-    expect(text(view)).toBe(name.endsWith(".typ") ? "*Hello world*" : "**Hello world**");
-  });
-
-  it("Delete at the end of the first part joins them back too", async () => {
-    notes[name] = name.endsWith(".typ") ? "*Hello *\n\n*world*" : "**Hello **\n\n**world**";
-    const { view } = await openNote(name);
-    cursorAt(view, text(view).indexOf("\n"));
+    cursorAt(view, "First.".length);
 
     await userEvent.keyboard("{Delete}");
 
-    expect(text(view)).toBe(name.endsWith(".typ") ? "*Hello world*" : "**Hello world**");
+    expect(text(view)).toBe("First.\nSecond.");
+  });
+
+  it("a heading after blank lines keeps its own line, and its style", async () => {
+    notes[name] = typst ? "First.\n\n\n\n== Basics" : "First.\n\n\n\n## Basics";
+    const { editor } = await openNote(name);
+
+    const lines = [...editor.querySelectorAll(".cm-content > .cm-line")];
+    expect(lines.map((line) => line.textContent?.replace(/^=+ |^#+ /, ""))).toEqual(["First.", "", "", "", "Basics"]);
+    expect(lines[4].className).toMatch(/heading/);
   });
 
   it("Enter in a list item keeps the list's own Enter", async () => {
@@ -224,7 +136,7 @@ describe.each(["Paper.typ"])("Paragraphs in %s", (name) => {
 
     await userEvent.keyboard("{Enter}");
 
-    expect(text(view)).not.toContain("\n\n");
+    expect(text(view)).toBe("- one\n- ");
   });
 
   it("Enter in a code block is a plain new line", async () => {
@@ -247,55 +159,8 @@ describe.each(["Paper.typ"])("Paragraphs in %s", (name) => {
 });
 
 // Going to a line's start or end (Home and End; ⌘← and ⌘→ on a Mac), with Shift to select: the
-// browser says where the line's edge is, and next to a hidden blank line a browser can answer with
-// the line below (WebKit, which the app runs in, did). The edge is always on the cursor's own line.
-describe("Lines in Markdown, as in Obsidian", () => {
-  it("Enter is one line break", async () => {
-    const { view } = await openNote("Todo.md");
-    cursorAt(view, 6);
-
-    await userEvent.keyboard("{Enter}Second.{Enter}{Enter}Third.");
-
-    expect(text(view)).toBe("First.\nSecond.\n\nThird.");
-  });
-
-  it("Enter in the middle of a line breaks it there, replacing what's selected, and styles stay as written", async () => {
-    notes["Todo.md"] = "One **two three** four";
-    const { view } = await openNote("Todo.md");
-    act(() => {
-      view.focus();
-      view.dispatch({ selection: { anchor: 9, head: 10 } });
-    });
-
-    await userEvent.keyboard("{Enter}");
-
-    expect(text(view)).toBe("One **two\nthree** four");
-    expect(head(view)).toBe(10);
-  });
-
-  it("blank lines are shown, and the lines after them aren't moved apart", async () => {
-    notes["Todo.md"] = "First.\n\nSecond.\n\n\nThird.";
-    const { editor } = await openNote("Todo.md");
-
-    const lines = [...editor.querySelectorAll(".cm-line")];
-    expect(lines.map((line) => line.textContent)).toEqual(["First.", "", "Second.", "", "", "Third."]);
-    expect(editor.querySelector(".cm-paragraph-start")).toBeNull();
-  });
-
-  it("the cursor stops on a blank line, and ⌫ takes one line break", async () => {
-    notes["Todo.md"] = "First.\n\nSecond.";
-    const { view } = await openNote("Todo.md");
-    cursorAt(view, 7);
-    expect(head(view)).toBe(7);
-
-    cursorAt(view, 8);
-    await userEvent.keyboard("{Backspace}");
-
-    expect(text(view)).toBe("First.\nSecond.");
-    expect(head(view)).toBe(7);
-  });
-});
-
+// browser says where the line's edge is, and next to a blank line a browser can answer with the
+// line below (WebKit, which the app runs in, did). The edge is always on the cursor's own line.
 describe("A line's start and end", () => {
   afterEach(() => vi.restoreAllMocks());
   const LINE = "Some text before.\n\n[26-11-25](26-11-25.typ)\n\n";

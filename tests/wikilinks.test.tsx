@@ -381,13 +381,13 @@ describe("An embed", () => {
     expect(shown).not.toHaveTextContent("It worked.");
   });
 
-  it("of a note shows its paragraphs as its editor does, without the blank lines between them", async () => {
+  it("of a note shows its lines as its editor does, blank ones too", async () => {
     notes["Paper.typ"] = "= Intro\n\nSome context.\n\nMore of it.";
     notes["Daily/Monday.md"] = "Intro.\n\n![[Paper.typ]]\n\nAfter.";
     const { editor } = await openNote();
 
     const shown = await within(editor).findByRole("textbox", { name: "Shown from Paper.typ" });
-    expect([...shown.querySelectorAll(":scope > .cm-line")].map((line) => line.textContent)).toEqual(["Intro", "Some context.", "More of it."]);
+    expect([...shown.querySelectorAll(":scope > .cm-line")].map((line) => line.textContent)).toEqual(["Intro", "", "Some context.", "", "More of it."]);
   });
 
   it("of a note that embeds itself shows it only once", async () => {

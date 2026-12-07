@@ -31,7 +31,17 @@ pub struct Suggestion {
 
 /// Suggestions at the cursor. Unless `explicit` (asked for with Ctrl+Space), plain text gets none.
 pub fn complete(note: &str, cursor: usize, explicit: bool) -> Option<Suggestions> {
-    let world = NoteWorld::new(note.to_string());
+    suggest(NoteWorld::new(note.to_string()), cursor, explicit)
+}
+
+/// Suggestions in a note at a path in a workspace (relative to its folder): they include the
+/// workspace's files (like CSV files inside `csv("…")`), written from the note's folder, and what
+/// the files it imports define.
+pub fn complete_at(note: &str, cursor: usize, explicit: bool, workspace: &std::path::Path, path: &str) -> Option<Suggestions> {
+    suggest(NoteWorld::at(note.to_string(), workspace, path), cursor, explicit)
+}
+
+fn suggest(world: NoteWorld, cursor: usize, explicit: bool) -> Option<Suggestions> {
     let source = world.source_text();
     let byte = source.lines().utf16_to_byte(cursor)?;
     let (from, completions) = autocomplete(&world, None::<&PagedDocument>, source, byte, explicit)?;

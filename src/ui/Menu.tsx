@@ -95,4 +95,4 @@ export function Menu({ label, at, items, onClose }: Props) {
   );
 }
 
-export const itemStyle = "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-neutral-100 focus:bg-neutral-100";
+export const itemStyle = "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-neutral-100 focus-visible:bg-neutral-100";

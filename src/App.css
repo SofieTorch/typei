@@ -1,7 +1,23 @@
 @import "tailwindcss";
+/* The app's own font, the same on every system (it comes with the app). */
+@import "@fontsource-variable/geist";
 /* (Not docs/, where the demo workspace is: while developing, a note saved there would reload the
    window, as Tailwind reloads it when a file it reads for class names changes.) */
 @source not "../docs";
+
+/* Marginalia's own colour, from the logo's yellow (400): what's selected, focused or dropped on.
+   It's light on white, so thin lines (rings, outlines) take the deeper 500, and text the 700. */
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --color-accent-50: #fef8ec;
+  --color-accent-100: #fdf0d5;
+  --color-accent-200: #fbe2ad;
+  --color-accent-300: #f9d184;
+  --color-accent-400: #f8c05f;
+  --color-accent-500: #e8a53a;
+  --color-accent-600: #c7841f;
+  --color-accent-700: #9b6214;
+}
 
 /* Footnotes and comments in the writing view's margins (see MarginNote in livePreview.ts). The
    note column is a container, so the notes only sit in the margins when there's room for them. */

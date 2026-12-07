@@ -20,7 +20,7 @@ import { opensInBrowser } from "./links";
 import { outermost } from "./selection";
 import { noteFormat } from "../editor/formatting";
 import { startDraggingNote, stopDragging } from "../workspace/Panes";
-import { isImageFile } from "../workspace/layout";
+import { isDataFile, isImageFile } from "../workspace/layout";
 import { isMac } from "../ui/platform";
 
 /** A note (or folder) whose name is being typed, e.g. right after it was created. */
@@ -126,7 +126,7 @@ export function FileTree(props: Props) {
             }}
             {...dropOn(props, parentOf(entry.path))}
             aria-current={entry.path === highlightedPath ? "true" : undefined}
-            className={`relative rounded-md ${several?.has(entry.path) ? "bg-sky-50" : entry.path === highlightedPath ? "bg-neutral-100" : ""} ${
+            className={`relative rounded-md ${several?.has(entry.path) ? "bg-accent-100" : entry.path === highlightedPath ? "bg-neutral-100" : ""} ${
               entry.path === selected && entry.path !== highlightedPath && !several?.size ? "bg-neutral-50 ring-1 ring-neutral-200 ring-inset" : ""
             }`}
           >
@@ -154,7 +154,7 @@ export function FileTree(props: Props) {
                 onDragStart={(event) => startDragging(event, entry.path, props)}
                 onDragEnd={endDragging}
                 aria-description={withMistakes?.has(entry.path) ? "Has mistakes" : undefined}
-                className={`${row} w-full text-left outline-none hover:bg-neutral-100 focus-visible:ring-1 focus-visible:ring-sky-400 ${(opens(entry.path) || opensInBrowser(entry.path)) && onOpen ? "" : "cursor-default"}`}
+                className={`${row} w-full text-left outline-none hover:bg-neutral-100 focus-visible:ring-1 focus-visible:ring-accent-500 ${(opens(entry.path) || opensInBrowser(entry.path)) && onOpen ? "" : "cursor-default"}`}
                 style={{ paddingLeft: indent(depth) }}
               >
                 <FileLabel name={entry.name} />
@@ -177,7 +177,7 @@ function keepTextUnselected(event: React.MouseEvent) {
 }
 
 /** Files the app opens itself: notes, PDFs, boards, Jupyter notebooks and images. */
-export const opens = (path: string) => !!noteFormat(path) || /\.(pdf|canvas|ipynb)$/i.test(path) || isImageFile(path);
+export const opens = (path: string) => !!noteFormat(path) || /\.(pdf|canvas|ipynb)$/i.test(path) || isImageFile(path) || isDataFile(path);
 
 /** The space where a folder has its chevron, then the file's icon. */
 function FileLabel({ name }: { name: string }) {
@@ -208,7 +208,7 @@ function FolderItem({ folder, depth, ...props }: Props & { folder: FileEntry; de
         selectForMenu(props, folder.path);
         onFileMenu(folder.path, { x: event.clientX, y: event.clientY }, true);
       }}
-      className={`rounded-md ${dropTarget === folder.path ? "bg-sky-50 ring-1 ring-sky-300 ring-inset" : ""}`}
+      className={`rounded-md ${dropTarget === folder.path ? "bg-accent-100 ring-1 ring-accent-500 ring-inset" : ""}`}
     >
       {renaming?.path === folder.path ? (
         <div className={`${row} relative`} style={{ paddingLeft: indent(depth) }}>
@@ -235,9 +235,9 @@ function FolderItem({ folder, depth, ...props }: Props & { folder: FileEntry; de
           onDragStart={(event) => startDragging(event, folder.path, props, true)}
           onDragEnd={endDragging}
           {...dropOn(props, folder.path)}
-          className={`${row} w-full text-left outline-none hover:bg-neutral-100 focus-visible:ring-1 focus-visible:ring-sky-400 ${
+          className={`${row} w-full text-left outline-none hover:bg-neutral-100 focus-visible:ring-1 focus-visible:ring-accent-500 ${
             several?.has(folder.path)
-              ? "bg-sky-50"
+              ? "bg-accent-100"
               : folder.path === selected && !several?.size
                 ? "bg-neutral-50 ring-1 ring-neutral-200 ring-inset"
                 : ""

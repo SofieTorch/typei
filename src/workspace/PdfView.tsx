@@ -1532,7 +1532,7 @@ function PageBox({ page, pages, onGo }: { page: number; pages: number; onGo: (pa
           }
         }}
         onBlur={() => setTyped(null)}
-        className="w-9 rounded border border-transparent bg-transparent px-1 py-0.5 text-right text-neutral-700 hover:border-neutral-200 focus:border-sky-400 focus:bg-white focus:outline-none"
+        className="w-9 rounded border border-transparent bg-transparent px-1 py-0.5 text-right text-neutral-700 hover:border-neutral-200 focus:border-accent-500 focus:bg-white focus:outline-none"
         style={{ width: `${Math.max(2, String(pages).length) + 1.5}ch` }}
       />
       <span>/ {pages}</span>
@@ -2078,7 +2078,7 @@ const Page = memo(function Page({
               event.stopPropagation();
               onLink(link, event.metaKey || event.ctrlKey);
             }}
-            className={`absolute rounded-[2px] hover:bg-sky-400/10 ${choosingArea || placingNote ? "pointer-events-none" : "cursor-pointer"}`}
+            className={`absolute rounded-[2px] hover:bg-accent-400/10 ${choosingArea || placingNote ? "pointer-events-none" : "cursor-pointer"}`}
             style={areaStyle(link, scale)}
           />
         );
@@ -2183,7 +2183,7 @@ const Page = memo(function Page({
           draggable
           onPointerDown={(event) => event.stopPropagation()}
           onDragStart={(event) => onDragArea(event, area)}
-          className="absolute cursor-grab rounded-sm bg-sky-400/15 ring-2 ring-sky-500"
+          className="absolute cursor-grab rounded-sm bg-accent-400/15 ring-2 ring-accent-500"
           style={areaStyle(area, scale)}
         />
       )}
@@ -2663,7 +2663,7 @@ function PlaceLink({
           event.stopPropagation();
           onFollow(event.metaKey || event.ctrlKey);
         }}
-        className={`absolute rounded-[2px] hover:bg-sky-400/10 ${inactive ? "pointer-events-none" : "cursor-pointer"}`}
+        className={`absolute rounded-[2px] hover:bg-accent-400/10 ${inactive ? "pointer-events-none" : "cursor-pointer"}`}
         style={areaStyle(link, scale)}
       />
       {preview && (
@@ -2833,7 +2833,7 @@ function NoteLinkMark({
           <span
             key={i}
             data-note-link
-            className={`absolute rounded-[2px] border-b-[1.5px] border-sky-600/80 hover:bg-sky-400/15 ${inactive ? "pointer-events-none" : "cursor-pointer"}`}
+            className={`absolute rounded-[2px] border-b-[1.5px] border-accent-600/80 hover:bg-accent-400/15 ${inactive ? "pointer-events-none" : "cursor-pointer"}`}
             style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
           />
         ))}

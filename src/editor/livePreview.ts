@@ -1,7 +1,7 @@
 // The CodeMirror extension that makes a note look formatted while you type (Obsidian's "live
 // preview"): headings are big, bold is bold, and markers like * or = only show where the cursor is.
 
-import type { Range as Ranged } from "@codemirror/state";
+import type { Range as Ranged, SelectionRange, Text } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -18,6 +18,7 @@ import {
   hiddenMarkers,
   isBeingEdited,
   type Format,
+  type Range,
   type Span,
 } from "./formatting";
 import { KatexWidget } from "./katexMaths";
@@ -25,7 +26,9 @@ import { listIndents, listTheme } from "./listIndents";
 import { drawnPicture, drawPicture, type MathsPicture } from "./mathsPictures";
 import { followAddress, quotedAddress } from "./noteLinks";
 import { CalloutIcon, quoteLook, quotesOf } from "./quotes";
-import { typstCode } from "./typstFormatting";
+import { codeBlocksIn } from "./codeBlockScroll";
+import { TYPST_COLOURS, typstHighlightsIn } from "./codeView";
+import { typstCode, typstCodePieces } from "./typstFormatting";
 import { CODE_FONT } from "../ui/codeFont";
 
 /** Maths drawn by Typst, shown in place of its source until the cursor goes into it. */
@@ -351,6 +354,41 @@ function lineStyle(span: Span) {
 }
 /** Typst code in the note, like #lorem(5): code, not its text. */
 const typstCodeMark = Decoration.mark({ class: "cm-typst-code" });
+/** The piece of code the cursor is in, with its syntax highlighted. */
+const activeCodeMark = Decoration.mark({
+  class: "cm-typst-code cm-typst-code-active",
+});
+/**
+ * The code the cursor is in, as the range its code is the parts of `code` in, or null: a block of
+ * code (see codeBlockScroll.ts) when the cursor is on one of its lines, as the block scrolls as
+ * one; otherwise the piece of code it's in, from its `#` to its end. The cursor in text in a
+ * piece's [brackets] (on a line with prose) isn't in its code.
+ */
+function activeCode(doc: Text, text: string, code: Range[], cursors: readonly SelectionRange[]) {
+  const head = cursors.find((cursor) => cursor.empty)?.head;
+  if (head === undefined) return null;
+  const line = doc.lineAt(head).number;
+  const block = codeBlocksIn(text, doc).find((b) => b.first <= line && line <= b.last);
+  if (block) return { from: doc.line(block.first).from, to: doc.line(block.last).to };
+  const part = code.find((r) => r.from <= head && head <= r.to);
+  if (!part) return null;
+  const around = typstCodePieces(text).filter((p) => p.from <= part.from && part.to <= p.to);
+  return around.reduce<Range | null>((smallest, p) => (!smallest || p.to - p.from < smallest.to - smallest.from ? p : smallest), null);
+}
+
+/** Typst code: dimmed, but highlighted where the cursor is (its blocks are codeBlockScroll.ts's). */
+function typstCodeLook(doc: Text, text: string, cursors: readonly SelectionRange[]) {
+  const code = typstCode(text);
+  const active = activeCode(doc, text, code, cursors);
+  const decorations: Ranged<Decoration>[] = [];
+  for (const part of code) {
+    const inActive = !!active && active.from <= part.from && part.to <= active.to;
+    decorations.push((inActive ? activeCodeMark : typstCodeMark).range(part.from, part.to));
+    if (inActive) decorations.push(...typstHighlightsIn(text, part.from, part.to));
+  }
+  return decorations;
+}
+
 const whole = {
   math: Decoration.mark({ class: "cm-math" }),
   comment: Decoration.mark({ class: "cm-comment" }),
@@ -491,10 +529,7 @@ function decorate(view: EditorView, format: Format): DecorationSet {
     }
   }
   decorations.push(...listIndents(view.state.doc, spans));
-  if (format === "typst")
-    decorations.push(
-      ...typstCode(text).map((r) => typstCodeMark.range(r.from, r.to)),
-    );
+  if (format === "typst") decorations.push(...typstCodeLook(view.state.doc, text, cursors));
   return Decoration.set(decorations, true);
 }
 
@@ -682,6 +717,8 @@ const theme = EditorView.theme({
     fontSize: "0.85em",
     color: "#9ca3af",
   },
+  ".cm-typst-code.cm-typst-code-active": { color: "inherit" },
+  ...TYPST_COLOURS,
   ".cm-highlight": {
     backgroundColor: "#fef08a",
     color: "inherit",

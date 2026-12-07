@@ -51,16 +51,17 @@ const lineEndAt = (text: string, at: number) => {
 };
 
 /** The few last notes' formatting (several parts of the editor ask for the same note's), and their code. */
-const recent: { text: string; spans: Span[]; code: Range[] }[] = [];
+const recent: { text: string; spans: Span[]; code: Range[]; pieces: Range[] }[] = [];
 
 function read(text: string) {
   const known = recent.find((entry) => entry.text === text);
   if (known) return known;
   const spans: Span[] = [];
   const code: Range[] = [];
+  pieces = [];
   walk(parseLeniently(text), text, spans, code);
   code.sort((a, b) => a.from - b.from);
-  const entry = { text, spans, code };
+  const entry = { text, spans, code, pieces };
   recent.unshift(entry);
   recent.length = Math.min(recent.length, 4);
   return entry;
@@ -77,6 +78,17 @@ export function typstFormatting(text: string): Span[] {
 export function typstCode(text: string): Range[] {
   return read(text).code;
 }
+
+/**
+ * Each piece of code as a whole, from its `#` to its end, text in its [brackets] included (its
+ * code is the parts of `typstCode` in it). A piece inside another's [brackets] is one of its own.
+ */
+export function typstCodePieces(text: string): Range[] {
+  return read(text).pieces;
+}
+
+/** The pieces of code found while reading a note. */
+let pieces: Range[] = [];
 
 /**
  * The note's syntax tree, with what isn't closed yet read as text. Typst reads an unclosed `$` or
@@ -338,8 +350,10 @@ function embedded(
   // Other code isn't text, but text in its [brackets] is.
   const texts: Range[] = [];
   contentIn(code, text, spans, codeRanges, texts);
-  if (!styled)
+  if (!styled) {
     codeRanges.push(...without({ from: hash.from, to: code.to }, texts));
+    pieces.push({ from: hash.from, to: code.to });
+  }
 }
 
 /** Formats the text in a piece of code's [brackets], wherever they are in it (noting where it is in `texts`). */

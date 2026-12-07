@@ -748,8 +748,48 @@ export function completeTypst(
   note: string,
   cursor: number,
   explicit: boolean,
+  path?: string,
 ): Promise<{ from: number; items: TypstSuggestion[] } | null> {
+  // (With the note's path, the workspace's files are suggested too, like CSV files in `csv("…")`.)
+  if (path !== undefined) return invoke("complete_typst", { note, cursor, explicit, path });
   return invoke("complete_typst", { note, cursor, explicit });
+}
+
+/** A value read from a data file, as Typst reads it (a list gives its first items, and how many there are). */
+export type DataValue =
+  | { type: "none" }
+  | { type: "boolean"; value: boolean }
+  | { type: "integer"; value: number }
+  | { type: "float"; value: number }
+  | { type: "string"; value: string }
+  | { type: "array"; items: DataValue[]; total: number }
+  | { type: "dictionary"; entries: [string, DataValue][] }
+  | { type: "other"; repr: string };
+
+/** A data file (CSV, JSON, YAML…) of the workspace, read as Typst reads it; rejects with Typst's reason. */
+export function readData(path: string): Promise<DataValue> {
+  return invoke("read_data", { path });
+}
+
+/** A CSV or TSV file's rows, all of them, as bytes (decoded by workspace/tableData.ts); rejects with Typst's reason. */
+export function readTableData(path: string): Promise<ArrayBuffer> {
+  return invoke("read_table_data", { path });
+}
+
+/** A name in a Typst note, and where it is (counted like the editor counts). */
+export type NameAt = { name: string; from: number; to: number };
+
+/** The name at the cursor in a Typst note, to rename it (null if there's none). */
+export function nameAt(note: string, cursor: number): Promise<NameAt | null> {
+  return invoke("name_at", { note, cursor });
+}
+
+/** Replacing `from..to` with `insert`. */
+export type Edit = { from: number; to: number; insert: string };
+
+/** The edits renaming the name at the cursor everywhere it's used; rejects with why it can't be. */
+export function renameName(note: string, cursor: number, newName: string): Promise<Edit[]> {
+  return invoke("rename_name", { note, cursor, newName });
 }
 
 /** A property name used in the workspace, for suggestions in the properties table. */
@@ -812,7 +852,10 @@ export function slashCommands(format: NoteFormat): Promise<SlashCommand[]> {
 }
 
 /** Draws a table, figure or grid (as written in the note) as an SVG picture. */
-export function renderBlock(block: string): Promise<string> {
+export function renderBlock(block: string, context?: string, path?: string): Promise<string> {
+  // In a note of the workspace (`path`), it can read the workspace's files and use what the
+  // note's `#let` and `#import` lines before it (`context`) set.
+  if (path !== undefined) return invoke("render_block", { block, context: context ?? "", path });
   return invoke("render_block", { block });
 }
 

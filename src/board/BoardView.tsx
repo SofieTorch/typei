@@ -435,7 +435,7 @@ export function BoardView({ path, autosave, version, background = "plain", onOpe
               onContextMenu={(event) => cardMenu(event, card)}
               className={`group/card absolute flex flex-col rounded-lg ${
                 plain ? "" : "bg-[#f4f7fb] shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-              } ${isSelected ? "ring-2 ring-sky-400" : plain ? "hover:ring-1 hover:ring-neutral-300" : "ring-1 ring-slate-200/80"} ${editing === card.id ? "" : "select-none"}`}
+              } ${isSelected ? "ring-2 ring-accent-500" : plain ? "hover:ring-1 hover:ring-neutral-300" : "ring-1 ring-slate-200/80"} ${editing === card.id ? "" : "select-none"}`}
               // Plain text is as tall as its text.
               style={{ left: card.x, top: card.y, width: card.width, height: plain ? undefined : card.height }}
             >
@@ -486,7 +486,7 @@ export function BoardView({ path, autosave, version, background = "plain", onOpe
                 aria-label="Draw an arrow"
                 title="Drag to another card to draw an arrow"
                 onPointerDown={(event) => pressConnect(event, card)}
-                className="absolute top-1/2 -right-3 hidden size-5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full text-sky-500 group-hover/card:flex"
+                className="absolute top-1/2 -right-3 hidden size-5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full text-accent-700 group-hover/card:flex"
               >
                 <Icon path={mdiCircleMedium} size="18px" />
               </button>

@@ -127,4 +127,28 @@ impl typst_ide::IdeWorld for NoteWorld {
     fn upcast(&self) -> &dyn World {
         self
     }
+
+    /// The workspace's files (not hidden ones), so Typst can suggest them: CSV files inside
+    /// `csv("…")`, Typst files after `#import`, and so on.
+    fn files(&self) -> Vec<FileId> {
+        let Some(root) = &self.root else { return vec![] };
+        let mut paths = vec![];
+        if let Ok(entries) = crate::files::list_files(root) {
+            collect_files(&entries, &mut paths);
+        }
+        paths
+            .into_iter()
+            .filter_map(|path| VirtualPath::new(&path).ok())
+            .map(|path| RootedPath::new(VirtualRoot::Project, path).intern())
+            .collect()
+    }
+}
+
+fn collect_files(entries: &[crate::files::FileEntry], paths: &mut Vec<String>) {
+    for entry in entries {
+        match entry.kind {
+            crate::files::EntryKind::File => paths.push(entry.path.clone()),
+            crate::files::EntryKind::Folder => collect_files(&entry.children, paths),
+        }
+    }
 }

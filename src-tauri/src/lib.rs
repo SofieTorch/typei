@@ -2,6 +2,7 @@ pub mod assets;
 pub mod citation_styles;
 pub mod citations;
 pub mod completions;
+pub mod data;
 pub mod external;
 pub mod files;
 pub mod folders;
@@ -17,6 +18,7 @@ pub mod pdf_pages;
 pub mod pictures;
 pub mod problems;
 pub mod properties;
+pub mod renaming;
 pub mod search;
 pub mod slash;
 pub mod tables;
@@ -798,11 +800,41 @@ async fn list_fonts() -> Vec<String> {
 /// Suggestions while writing Typst, at a cursor position (counted like the editor counts).
 #[tauri::command]
 async fn complete_typst(
+    current: State<'_, CurrentWorkspace>,
     note: String,
     cursor: usize,
     explicit: bool,
-) -> Option<completions::Suggestions> {
-    completions::complete(&note, cursor, explicit)
+    path: Option<String>,
+) -> Result<Option<completions::Suggestions>, String> {
+    // A note in the open workspace gets its files suggested (like CSV files in `csv("…")`).
+    Ok(match (path, current.path()) {
+        (Some(path), Ok(workspace)) => completions::complete_at(&note, cursor, explicit, &workspace, &path),
+        _ => completions::complete(&note, cursor, explicit),
+    })
+}
+
+/// A data file (CSV, JSON, YAML…) of the open workspace, read as Typst reads it, for the viewer.
+#[tauri::command]
+async fn read_data(current: State<'_, CurrentWorkspace>, path: String) -> Result<data::DataValue, String> {
+    data::read_data(&current.path()?, &path)
+}
+
+/// A CSV or TSV file's rows, all of them, as bytes for the viewer's table (see data::read_table).
+#[tauri::command]
+async fn read_table_data(current: State<'_, CurrentWorkspace>, path: String) -> Result<tauri::ipc::Response, String> {
+    Ok(tauri::ipc::Response::new(data::read_table(&current.path()?, &path)?))
+}
+
+/// The name at the cursor in a Typst note, for renaming it (cursor counted like the editor).
+#[tauri::command]
+fn name_at(note: String, cursor: usize) -> Option<renaming::NameAt> {
+    renaming::name_at(&note, cursor)
+}
+
+/// The edits renaming the name at the cursor everywhere it's used in the note, or why it can't be.
+#[tauri::command]
+fn rename_name(note: String, cursor: usize, new_name: String) -> Result<Vec<renaming::Edit>, String> {
+    renaming::rename(&note, cursor, &new_name)
 }
 
 /// Property names (with their usual type and values) used in the workspace, for suggestions.
@@ -932,9 +964,21 @@ fn page_places(open: State<OpenPages>) -> Vec<pages::Place> {
 }
 
 /// Draws a table, figure or grid (as written in the note) as an SVG picture for the writing view.
+/// In a note of the open workspace (`path`), it can read the workspace's files, and use what the
+/// note's `#let` and `#import` lines before it set (`context`).
 #[tauri::command]
-async fn render_block(block: String) -> Result<String, String> {
-    maths::render_block(&block)
+async fn render_block(
+    current: State<'_, CurrentWorkspace>,
+    block: String,
+    context: Option<String>,
+    path: Option<String>,
+) -> Result<String, String> {
+    let context = context.unwrap_or_default();
+    match (path, current.path()) {
+        (Some(path), Ok(workspace)) => maths::render_block_in(&block, &context, &workspace, &path),
+        _ if context.is_empty() => maths::render_block(&block),
+        _ => Err("Only a note in a workspace can use what's set before a block.".into()),
+    }
 }
 
 /// A table's cells, as the table editor shows them.
@@ -1085,6 +1129,10 @@ pub fn run() {
             change_page_setting,
             list_fonts,
             complete_typst,
+            name_at,
+            rename_name,
+            read_data,
+            read_table_data,
             suggest_properties,
             check_note,
             slash_commands,

@@ -211,15 +211,15 @@ describe("Text and cards", () => {
     await savedSoon((b) => expect(b.nodes).toEqual([expect.objectContaining({ type: "text", text: "A thought", x: 120, y: 80 })]), "Empty.canvas");
   });
 
-  it("a note on a card shows its paragraphs as its editor does, without the blank lines between them", async () => {
+  it("a note on a card shows its lines as its editor does, blank ones too", async () => {
     files["Ideas.canvas"] = board([noteCard, { ...textCard, text: "One thought.\n\nAnother." }]);
     await openBoard();
 
     const note = await within(await card("Paper.typ › Methods")).findByRole("textbox", { name: "Shown from Paper.typ" });
     const text = await within(await card("Text")).findByRole("textbox");
     const lines = (shown: HTMLElement) => [...shown.querySelectorAll(":scope > .cm-line")].map((line) => line.textContent);
-    expect(lines(note)).toEqual(["Methods", "We did the work."]);
-    expect(lines(text)).toEqual(["One thought.", "Another."]);
+    expect(lines(note)).toEqual(["Methods", "", "We did the work."]);
+    expect(lines(text)).toEqual(["One thought.", "", "Another."]);
   });
 
   it("text is plain text on the board, not in a card", async () => {

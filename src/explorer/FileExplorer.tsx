@@ -344,7 +344,7 @@ export function FileExplorer({
           resize({ width: clamp(latest.current.width + (event.key === wider ? WIDTH.step : -WIDTH.step), WIDTH) });
         }}
         onDoubleClick={() => resize({ width: WIDTH.start })}
-        className={`absolute inset-y-0 z-20 w-1.5 cursor-col-resize outline-none hover:bg-neutral-300/40 focus-visible:bg-sky-400/40 ${
+        className={`absolute inset-y-0 z-20 w-1.5 cursor-col-resize outline-none hover:bg-neutral-300/40 focus-visible:bg-accent-400/40 ${
           fromLeft ? "-right-[3px]" : "-left-[3px]"
         }`}
       />
@@ -457,7 +457,7 @@ export function FileExplorer({
             onDragEnter={(event) => dragInto(event, "")}
             onDragOver={(event) => dragInto(event, "")}
             onDrop={(event) => dropInto(event, "")}
-            className={`min-h-8 flex-1 rounded-md outline-none ${dropTarget === "" ? "bg-sky-50 ring-1 ring-sky-300 ring-inset" : ""}`}
+            className={`min-h-8 flex-1 rounded-md outline-none ${dropTarget === "" ? "bg-accent-100 ring-1 ring-accent-500 ring-inset" : ""}`}
           />
         </nav>
       </SidebarSection>
@@ -481,7 +481,7 @@ export function FileExplorer({
             const step = event.key === "ArrowDown" ? SHARE.step : -SHARE.step;
             resize({ filesShare: hundredths(clamp(latest.current.filesShare + step, SHARE)) });
           }}
-          className="relative h-px shrink-0 cursor-row-resize bg-neutral-100 outline-none focus-visible:bg-sky-400"
+          className="relative h-px shrink-0 cursor-row-resize bg-neutral-100 outline-none focus-visible:bg-accent-400"
         >
           {/* A taller area to grab than the hairline. */}
           <span className="absolute inset-x-0 -top-1 -bottom-1 hover:bg-neutral-300/40" />

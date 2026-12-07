@@ -9,7 +9,7 @@ import { forgetPictures } from "../../src/editor/images";
 import { forgetSlashCommands } from "../../src/editor/slashMenu";
 import { forgetZoteroPapers } from "../../src/editor/noteLinks";
 import { forgetPdfPlaces } from "../../src/workspace/PdfView";
-import { forgetTableReads } from "../../src/editor/TableGrid";
+import { forgetTableReads } from "../../src/editor/tableEditing";
 import { forgetPlaces } from "../../src/workspace/navigation";
 
 let menuHandlers: ((action: api.MenuAction) => void)[] = [];
@@ -112,6 +112,8 @@ export function setUpFakeBackend() {
   vi.mocked(api.suggestProperties).mockResolvedValue([]);
   vi.mocked(api.checkNote).mockResolvedValue([]);
   vi.mocked(api.slashCommands).mockResolvedValue([]);
+  vi.mocked(api.readData).mockRejectedValue("No data files in these tests.");
+  vi.mocked(api.readTableData).mockRejectedValue("No data files in these tests.");
   vi.mocked(api.renderBlock).mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>');
   vi.mocked(api.tableInfo).mockRejectedValue("This isn't a table.");
   vi.mocked(api.readTable).mockRejectedValue("This isn't a table.");

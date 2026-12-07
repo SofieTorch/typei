@@ -12,6 +12,7 @@ import {
 import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import * as api from "../api";
+import { notePath } from "./noteLinks";
 
 /** CodeMirror's names for kinds of suggestions (they pick the little icon). */
 const TYPES: Record<string, string> = {
@@ -23,20 +24,36 @@ const TYPES: Record<string, string> = {
   font: "text",
   symbol: "text",
   label: "variable",
+  path: "text",
 };
 
+/** Inside `image("`: images have their own suggestions, with previews (imageSuggestions.ts). */
+const IN_IMAGE = /\bimage\(\s*"[^"\\]*$/;
+
 async function suggest(context: CompletionContext): Promise<CompletionResult | null> {
-  const result = await api.completeTypst(context.state.doc.toString(), context.pos, context.explicit);
+  // In a note of the workspace, Typst suggests its files too (like CSV files in `csv("…")`).
+  const path = context.state.facet(notePath);
+  const note = context.state.doc.toString();
+  const result = await (path ? api.completeTypst(note, context.pos, context.explicit, path) : api.completeTypst(note, context.pos, context.explicit));
   if (!result || context.aborted) return null;
+  const line = context.state.doc.lineAt(context.pos);
+  const inImage = IN_IMAGE.test(context.state.sliceDoc(line.from, context.pos));
+  const items = result.items.filter((item) => !(inImage && item.kind === "path"));
+  if (!items.length) return null;
   return {
     from: result.from,
-    options: result.items.map(
+    options: items.map(
       (item): Completion => ({
         label: item.label,
+        // A file's path is shown without its quotes (they're still written).
+        displayLabel: item.kind === "path" ? item.label.replace(/^"|"$/g, "") : undefined,
         detail: item.symbol ?? undefined,
         info: item.detail ?? undefined,
         type: TYPES[item.kind],
         apply: (view, _completion, from, to) => {
+          // A string (like a file's path) brings its closing quote: one already there (closed as
+          // the opening one was typed) is replaced, not doubled.
+          if (item.insert.endsWith('"') && view.state.sliceDoc(to, to + 1) === '"') to += 1;
           const at = from + item.cursor;
           view.dispatch({
             changes: { from, to, insert: item.insert },

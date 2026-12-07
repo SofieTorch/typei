@@ -4,6 +4,7 @@
 
 import { type Completion, type CompletionContext, type CompletionResult, type CompletionSource, startCompletion } from "@codemirror/autocomplete";
 import * as api from "../api";
+import { csvTable } from "./dataCode";
 import type { Format } from "./formatting";
 
 // The commands never change while the app runs: ask once per format.
@@ -38,6 +39,23 @@ function imageCommand(format: Format): api.SlashCommand {
   };
 }
 
+/**
+ * Table from a CSV file: the file read into a variable (rename it with F2), its rows by name, and
+ * a table showing its columns and first rows. Like Image, not one of the backend's commands: it
+ * isn't valid until a file is chosen, and the workspace's CSV files are suggested for it.
+ */
+const csvTableCommand: api.SlashCommand = {
+  id: "csv-table",
+  label: "Table from a CSV file",
+  section: "Insert",
+  keywords: ["csv", "data", "spreadsheet", "import", "file", "rows"],
+  description: "A table showing a CSV file from the workspace: its columns and first rows.",
+  insert: `#let data = csv("", row-type: dictionary)\n${csvTable("data", null)}`,
+  cursor: '#let data = csv("'.length,
+  selection: 0,
+  block: true,
+};
+
 /** A command matches if its name, or one of the other words it's known by, has what's typed. */
 function matches(command: api.SlashCommand, query: string) {
   const words = [...command.label.toLowerCase().split(" "), ...command.keywords];
@@ -55,7 +73,7 @@ export function slashMenu(format: Format): CompletionSource {
     // Inside maths, "/" divides.
     if (format === "typst" && (before.match(/(?<!\\)\$/g)?.length ?? 0) % 2 === 1) return null;
 
-    const all = [...(await commandsFor(format)), imageCommand(format)];
+    const all = [...(await commandsFor(format)), imageCommand(format), ...(format === "typst" ? [csvTableCommand] : [])];
     const query = typed.text.slice(1).toLowerCase();
     const sections = [...new Set(all.map((command) => command.section))];
     const atLineStart = before.trim() === "";
@@ -80,8 +98,9 @@ export function slashMenu(format: Format): CompletionSource {
                 selection: { anchor: at, head: at + command.selection },
                 userEvent: "input.complete",
               });
-              // (An image's address is chosen from the workspace's images, or a file.)
-              if (command.id === "image") setTimeout(() => startCompletion(view));
+              // (An image's address is chosen from the workspace's images, or a file; a CSV
+              // file from the workspace's.)
+              if (command.id === "image" || command.id === "csv-table") setTimeout(() => startCompletion(view));
             },
           }),
         ),

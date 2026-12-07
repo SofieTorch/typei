@@ -212,7 +212,7 @@ describe("Style shortcuts", () => {
 
     await userEvent.keyboard("{Control>}i{/Control}");
 
-    await vi.waitFor(() => expect(api.completeTypst).toHaveBeenCalledWith(expect.any(String), 4, true));
+    await vi.waitFor(() => expect(api.completeTypst).toHaveBeenCalledWith(expect.any(String), 4, true, "Paper.typ"));
     expect(text(view)).toBe(notes["Paper.typ"]);
   });
 

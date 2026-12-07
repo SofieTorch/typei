@@ -285,7 +285,7 @@ export function NotePane({ path, autosave, showPages: pagesOn, showCode = false,
             event.preventDefault();
             changeShare(share + (event.key === "ArrowRight" ? SHARE.step : -SHARE.step));
           }}
-          className="group/divider relative z-10 w-px shrink-0 cursor-col-resize bg-neutral-200 outline-none focus-visible:bg-sky-400"
+          className="group/divider relative z-10 w-px shrink-0 cursor-col-resize bg-neutral-200 outline-none focus-visible:bg-accent-400"
         >
           {/* A wider area to grab than the hairline. */}
           <span className="absolute inset-y-0 -right-1 -left-1 group-hover/divider:bg-neutral-300/40" />

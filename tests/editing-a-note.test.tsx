@@ -22,7 +22,7 @@ beforeEach(() => {
     "Papers/Attention.typ": "Notes on attention.",
   };
   vi.mocked(api.listFiles).mockResolvedValue([
-    folder("Papers", [file("Papers/Attention.typ"), file("Papers/attention.pdf"), file("Papers/data.csv")]),
+    folder("Papers", [file("Papers/Attention.typ"), file("Papers/attention.pdf"), file("Papers/data.xlsx")]),
     file("Ideas.typ"),
     file("Todo.md"),
   ]);
@@ -97,10 +97,10 @@ describe("Opening a note", () => {
     await renderOpenWorkspace();
     await userEvent.click(await screen.findByRole("button", { name: "Papers" }));
 
-    // (Every file is a row that can be selected, dragged and renamed; clicking one that isn't a note, a PDF or a board opens nothing.)
-    await userEvent.click(screen.getByRole("button", { name: "data.csv" }));
-    expect(screen.queryByRole("tab", { name: "data" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "data.csv" })).not.toBeInTheDocument();
+    // (Every file is a row that can be selected, dragged and renamed; clicking one that isn't a note, a PDF, a board or a data file opens nothing.)
+    await userEvent.click(screen.getByRole("button", { name: "data.xlsx" }));
+    expect(screen.queryByRole("tab", { name: /data/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "data.xlsx" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "attention.pdf" })).toBeInTheDocument();
   });
 

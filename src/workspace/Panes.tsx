@@ -26,6 +26,7 @@ import {
   closeTab,
   closeTabs,
   keepTab,
+  isDataFile,
 } from "./layout";
 
 type Props = {
@@ -86,8 +87,12 @@ function dropSide(element: HTMLElement, x: number, y: number, edge = 0.25): Side
   return "middle";
 }
 
-/** A tab whose content takes files dropped on it (a board): only the pane's narrow edges split it. */
-const takesDrops = (tab: Tab | undefined) => tab?.kind === "board";
+/**
+ * A tab whose content takes files dropped on it (a board, or a Typst note a data file is dropped
+ * on, which writes the code reading it): only the pane's narrow edges split it.
+ */
+const takesDrops = (tab: Tab | undefined) =>
+  tab?.kind === "board" || (tab?.kind === "note" && tab.path.toLowerCase().endsWith(".typ") && isDataFile(draggedNote() ?? ""));
 const edgeFor = (tab: Tab | undefined) => (takesDrops(tab) ? 0.08 : 0.25);
 
 /**
@@ -292,9 +297,9 @@ function GroupView({ group, layout, onChange, content, empty, label, title, tabM
                   shown ? "bg-neutral-100 text-neutral-800" : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-700"
                 }`}
               >
-                {beforeTab === i && <span className="absolute inset-y-1 -left-0.5 w-0.5 rounded bg-sky-500" />}
+                {beforeTab === i && <span className="absolute inset-y-1 -left-0.5 w-0.5 rounded bg-accent-500" />}
                 {beforeTab === i + 1 && i === group.tabs.length - 1 && (
-                  <span className="absolute inset-y-1 -right-0.5 w-0.5 rounded bg-sky-500" />
+                  <span className="absolute inset-y-1 -right-0.5 w-0.5 rounded bg-accent-500" />
                 )}
                 <span className={`truncate ${t.preview ? "italic" : ""}`}>{name}</span>
                 <button
@@ -368,7 +373,7 @@ function GroupView({ group, layout, onChange, content, empty, label, title, tabM
         )}
         {dropAt && (
           <div
-            className={`pointer-events-none absolute rounded-md bg-sky-500/10 ring-1 ring-sky-400/50 ${
+            className={`pointer-events-none absolute rounded-md bg-accent-500/10 ring-1 ring-accent-500/50 ${
               {
                 middle: "inset-1",
                 left: "inset-y-1 left-1 w-1/2",

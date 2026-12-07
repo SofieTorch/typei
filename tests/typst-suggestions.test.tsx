@@ -77,7 +77,7 @@ describe("Typst suggestions", () => {
     await userEvent.keyboard("c");
 
     await vi.waitFor(() =>
-      expect(api.completeTypst).toHaveBeenCalledWith("#set page(c)\nText.", 11, false),
+      expect(api.completeTypst).toHaveBeenCalledWith("#set page(c)\nText.", 11, false, "Paper.typ"),
     );
     expect(within(await suggestionList()).getByRole("option", { name: /columns/ })).toBeInTheDocument();
   });
@@ -127,7 +127,7 @@ describe("Typst suggestions", () => {
     await userEvent.keyboard("{Control>} {/Control}");
 
     await vi.waitFor(() =>
-      expect(api.completeTypst).toHaveBeenCalledWith("#set page()\nText.", 14, true),
+      expect(api.completeTypst).toHaveBeenCalledWith("#set page()\nText.", 14, true, "Paper.typ"),
     );
   });
 
@@ -139,7 +139,7 @@ describe("Typst suggestions", () => {
     await userEvent.keyboard("{Control>}i{/Control}");
 
     await vi.waitFor(() =>
-      expect(api.completeTypst).toHaveBeenCalledWith("#set page()\nText.", 14, true),
+      expect(api.completeTypst).toHaveBeenCalledWith("#set page()\nText.", 14, true, "Paper.typ"),
     );
     expect(EditorView.findFromDOM(editor)!.state.doc.toString()).toBe("#set page()\nText.");
   });
@@ -152,7 +152,7 @@ describe("Typst suggestions", () => {
     await chooseInMenu("Edit › Show Suggestions");
 
     expect(await suggestionList()).toBeInTheDocument();
-    expect(api.completeTypst).toHaveBeenCalledWith("#set page()\nText.", 10, true);
+    expect(api.completeTypst).toHaveBeenCalledWith("#set page()\nText.", 10, true, "Paper.typ");
   });
 
   it("Escape closes the suggestions", async () => {

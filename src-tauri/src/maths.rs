@@ -2,6 +2,7 @@
 //! maths (like `$x^2$`), and blocks like tables, figures and grids.
 
 use crate::typst_world::{readable, NoteWorld};
+use std::path::Path;
 use typst::syntax::SyntaxKind;
 use typst_layout::PagedDocument;
 
@@ -35,6 +36,20 @@ const DRAWN_BLOCKS: [&str; 4] = ["table", "figure", "grid", "line"];
 /// Draws one table, figure or grid (written as `#table(…)` etc.) as wide as the writing view and
 /// as tall as it needs. Returns an SVG picture, or a readable reason it can't be drawn.
 pub fn render_block(block: &str) -> Result<String, String> {
+    render_block_with(block, "", None)
+}
+
+/// Draws a block of a note at a path in a workspace (relative to its folder), so it can read the
+/// workspace's files (like `csv("results.csv")`, from the note's folder). `context` is the note's
+/// `#let` and `#import` lines written before the block, so it can use what they set.
+pub fn render_block_in(block: &str, context: &str, workspace: &Path, note: &str) -> Result<String, String> {
+    render_block_with(block, context, Some((workspace, note)))
+}
+
+fn render_block_with(block: &str, context: &str, workspace: Option<(&Path, &str)>) -> Result<String, String> {
+    if !is_only_names(context) {
+        return Err("Only #let and #import lines can come before a drawn block.".into());
+    }
     let markup = typst::syntax::parse(block);
     let parts: Vec<_> = markup.children().filter(|n| !n.kind().is_trivia() && n.kind() != SyntaxKind::Space).collect();
     let is_drawn_block = matches!(parts.as_slice(), [hash, call]
@@ -50,17 +65,39 @@ pub fn render_block(block: &str) -> Result<String, String> {
         "#set page(width: {BLOCK_WIDTH_PT}pt, height: auto, margin: (x: 0pt, y: 4pt), fill: none)\n\
          #set text(size: 11.25pt)\n"
     );
-    draw(&preamble, block)
+    // (The context goes after the page settings, which an import's file can't change, as it's
+    // only read for what it defines.)
+    let source = format!("{preamble}{context}{}{block}", if context.is_empty() || context.ends_with('\n') { "" } else { "\n" });
+    let world = match workspace {
+        Some((workspace, note)) => NoteWorld::at(source, workspace, note),
+        None => NoteWorld::new(source),
+    };
+    draw_world(&world).map(|(svg, _)| svg)
 }
 
-fn draw(preamble: &str, source: &str) -> Result<String, String> {
-    draw_page(preamble, source).map(|(svg, _)| svg)
+/// True if the text is only `#let` and `#import` lines (or nothing): they set names, but put
+/// nothing on the page and change no styles.
+fn is_only_names(text: &str) -> bool {
+    let markup = typst::syntax::parse(text);
+    let mut after_hash = false;
+    for node in markup.children() {
+        match node.kind() {
+            SyntaxKind::Space | SyntaxKind::Parbreak | SyntaxKind::LineComment | SyntaxKind::BlockComment => {}
+            SyntaxKind::Hash if !after_hash => after_hash = true,
+            SyntaxKind::LetBinding | SyntaxKind::ModuleImport if after_hash => after_hash = false,
+            _ => return false,
+        }
+    }
+    !after_hash
 }
 
 /// The picture, and its height in points.
 fn draw_page(preamble: &str, source: &str) -> Result<(String, f64), String> {
-    let world = NoteWorld::new(format!("{preamble}{source}"));
-    let document = typst::compile::<PagedDocument>(&world)
+    draw_world(&NoteWorld::new(format!("{preamble}{source}")))
+}
+
+fn draw_world(world: &NoteWorld) -> Result<(String, f64), String> {
+    let document = typst::compile::<PagedDocument>(world)
         .output
         .map_err(|errors| match errors.first() {
             Some(error) => readable(&error.message),
