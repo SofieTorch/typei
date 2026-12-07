@@ -93,14 +93,15 @@ describe("Opening a note", () => {
     expect(screen.getByRole("listitem", { current: true })).toHaveTextContent("Todo.md");
   });
 
-  it("files that aren't notes don't open as notes (PDFs open in the PDF reader)", async () => {
+  it("files that aren't notes don't open as notes (PDFs open in the PDF reader, others as text: see text-files.test.tsx)", async () => {
+    vi.mocked(api.readTextFile).mockResolvedValue(null);
     await renderOpenWorkspace();
     await userEvent.click(await screen.findByRole("button", { name: "Papers" }));
 
-    // (Every file is a row that can be selected, dragged and renamed; clicking one that isn't a note, a PDF, a board or a data file opens nothing.)
     await userEvent.click(screen.getByRole("button", { name: "data.xlsx" }));
-    expect(screen.queryByRole("tab", { name: /data/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "data.xlsx" })).not.toBeInTheDocument();
+    const panel = await screen.findByRole("tabpanel", { name: "data.xlsx" });
+    expect(await within(panel).findByText("This file isn’t text, so it can’t be shown here.")).toBeInTheDocument();
+    expect(api.readNote).not.toHaveBeenCalledWith("Papers/data.xlsx");
     expect(screen.getByRole("button", { name: "attention.pdf" })).toBeInTheDocument();
   });
 

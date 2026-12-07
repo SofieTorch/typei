@@ -56,6 +56,8 @@ export function setUpFakeBackend() {
     path.replace(/[^/]*?(\.[^./]+)?$/, `${newName}$1`),
   );
   vi.mocked(api.readNote).mockResolvedValue("");
+  // (Any file is read as a note is, unless a test says otherwise.)
+  vi.mocked(api.readTextFile).mockImplementation((path) => api.readNote(path));
   vi.mocked(api.saveNote).mockResolvedValue();
   vi.mocked(api.renderMaths).mockResolvedValue('<svg xmlns="http://www.w3.org/2000/svg"/>');
   vi.mocked(api.removeEmptyNote).mockResolvedValue();

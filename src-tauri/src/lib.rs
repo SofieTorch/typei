@@ -288,6 +288,13 @@ fn read_note(current: State<CurrentWorkspace>, path: String) -> Result<String, N
     notes::read_note(&workspace, &path)
 }
 
+/// What's written in any file of the workspace, or None if it isn't text.
+#[tauri::command]
+fn read_text_file(current: State<CurrentWorkspace>, path: String) -> Result<Option<String>, NoteError> {
+    let workspace = current.path().map_err(NoteError::Io)?;
+    notes::read_text_file(&workspace, &path)
+}
+
 /// Replaces what's written in a note.
 #[tauri::command]
 fn save_note(
@@ -1076,6 +1083,7 @@ pub fn run() {
             uses_wikilinks,
             rename_note,
             read_note,
+            read_text_file,
             save_note,
             render_maths,
             get_show_pages,

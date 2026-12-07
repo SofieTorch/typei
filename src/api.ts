@@ -263,6 +263,14 @@ export function readNote(path: string): Promise<string> {
   return invoke("read_note", { path });
 }
 
+/**
+ * What's written in any file of the workspace (path relative to it), for the text view: null if
+ * it isn't text (a zip, a program…). Rejects with a readable reason.
+ */
+export function readTextFile(path: string): Promise<string | null> {
+  return invoke("read_text_file", { path });
+}
+
 /** Replaces what's written in a note. Rejects with a readable reason. */
 export function saveNote(path: string, contents: string): Promise<void> {
   return invoke("save_note", { path, contents });

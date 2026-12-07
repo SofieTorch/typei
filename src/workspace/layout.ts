@@ -7,17 +7,20 @@
 // A tab can be a preview (like VS Code's): opening another file in its pane replaces it, instead
 // of adding a tab. It becomes an ordinary tab when it's kept (typed in, its tab double-clicked, moved).
 
-export type Tab = ({ kind: "note"; path: string } | { kind: "pdf"; path: string } | { kind: "board"; path: string } | { kind: "notebook"; path: string } | { kind: "image"; path: string } | { kind: "data"; path: string } | { kind: "graph" }) & {
+export type Tab = ({ kind: "note"; path: string } | { kind: "pdf"; path: string } | { kind: "board"; path: string } | { kind: "notebook"; path: string } | { kind: "image"; path: string } | { kind: "data"; path: string } | { kind: "text"; path: string } | { kind: "graph" }) & {
   preview?: boolean;
 };
 
-/** The tab a file opens in: a PDF in the reader, a board (`.canvas`) as a board, a Jupyter notebook as one, an image in the viewer, anything else as a note. */
 /** Whether a file is an image the app shows (in the image viewer, and in notes). */
 export const isImageFile = (path: string) => /\.(png|jpe?g|gif|webp|svg|bmp|avif|ico)$/i.test(path);
 
 /** Whether a file is a data file a Typst note can read (CSV, TSV, JSON, YAML, TOML, XML), shown in the data viewer. */
 export const isDataFile = (path: string) => /\.(csv|tsv|json|ya?ml|toml|xml)$/i.test(path);
 
+/**
+ * The tab a file opens in: a PDF in the reader, a board (`.canvas`) as a board, a Jupyter notebook
+ * as one, an image or a data file in its viewer, a note as a note, anything else as text.
+ */
 export const tabFor = (path: string): Tab => {
   const lower = path.toLowerCase();
   // (A Zotero paper's PDF opens in the reader too: `zotero:<its id>`.)
@@ -27,7 +30,8 @@ export const tabFor = (path: string): Tab => {
   if (lower.endsWith(".ipynb")) return { kind: "notebook", path };
   if (isImageFile(path)) return { kind: "image", path };
   if (isDataFile(path)) return { kind: "data", path };
-  return { kind: "note", path };
+  if (/\.(typ|md)$/i.test(path)) return { kind: "note", path };
+  return { kind: "text", path };
 };
 export type Group = { kind: "group"; id: string; tabs: Tab[]; active: number };
 export type Split = { kind: "split"; id: string; direction: "row" | "column"; children: Pane[]; sizes: number[] };

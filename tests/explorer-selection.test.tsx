@@ -237,11 +237,11 @@ describe("Opening a file in a new pane, now ⌘-click selects", () => {
     await vi.waitFor(() => expect(screen.getAllByRole("region", { name: "Pane" })).toHaveLength(2));
   });
 
-  it("a file the app doesn't open itself, or a folder, has no such item", async () => {
-    disk.push("data.zip");
+  it("a web page (it opens in the browser), or a folder, has no such item", async () => {
+    disk.push("Demo.html");
     await openWorkspace();
 
-    expect(rightClick(row("data.zip")).queryByRole("menuitem", { name: "Open in new pane" })).not.toBeInTheDocument();
+    expect(rightClick(row("Demo.html")).queryByRole("menuitem", { name: "Open in new pane" })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(rightClick(row("Papers")).queryByRole("menuitem", { name: "Open in new pane" })).not.toBeInTheDocument();
   });

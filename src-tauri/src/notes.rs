@@ -229,6 +229,18 @@ pub fn read_note(workspace: &Path, note: &str) -> Result<String, NoteError> {
     Ok(fs::read_to_string(path)?)
 }
 
+/// What's written in any file of the workspace (its path relative to it), for the text view, or
+/// None if it isn't text: it has a null byte (as programs, zips and pictures do) or isn't UTF-8.
+/// Read whole, whatever its size.
+pub fn read_text_file(workspace: &Path, file: &str) -> Result<Option<String>, NoteError> {
+    let path = inside(workspace, file).ok_or(NoteError::NotFound)?;
+    let bytes = fs::read(path)?;
+    if bytes.contains(&0) {
+        return Ok(None);
+    }
+    Ok(String::from_utf8(bytes).ok())
+}
+
 /// Replaces what's written in a note. Writes a hidden temporary file next to it and then swaps
 /// it in, so a crash never leaves a half-written note. Recreates the note if it was deleted.
 pub fn save_note(workspace: &Path, note: &str, contents: &str) -> Result<(), NoteError> {

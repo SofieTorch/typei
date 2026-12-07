@@ -82,7 +82,7 @@ describe("Clicking in the explorer", () => {
     expect(screen.getByRole("textbox", { name: "File name" })).toHaveValue("Typst");
   });
 
-  it("other files the app doesn't show aren't opened", async () => {
+  it("other files open in the app (as text), not in another app", async () => {
     await openWorkspace();
 
     await userEvent.click(row("data.xlsx"));

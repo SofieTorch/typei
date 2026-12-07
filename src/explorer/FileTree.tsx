@@ -20,7 +20,6 @@ import { opensInBrowser } from "./links";
 import { outermost } from "./selection";
 import { noteFormat } from "../editor/formatting";
 import { startDraggingNote, stopDragging } from "../workspace/Panes";
-import { isDataFile, isImageFile } from "../workspace/layout";
 import { isMac } from "../ui/platform";
 
 /** A note (or folder) whose name is being typed, e.g. right after it was created. */
@@ -176,8 +175,8 @@ function keepTextUnselected(event: React.MouseEvent) {
   if (event.shiftKey) event.preventDefault();
 }
 
-/** Files the app opens itself: notes, PDFs, boards, Jupyter notebooks and images. */
-export const opens = (path: string) => !!noteFormat(path) || /\.(pdf|canvas|ipynb)$/i.test(path) || isImageFile(path) || isDataFile(path);
+/** Files the app opens itself: all but web pages and link files, which open in the browser (any it has no view for opens as text). */
+export const opens = (path: string) => !opensInBrowser(path);
 
 /** The space where a folder has its chevron, then the file's icon. */
 function FileLabel({ name }: { name: string }) {

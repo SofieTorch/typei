@@ -83,6 +83,7 @@ import { PdfView, UNDO_IN_READER } from "./PdfView";
 import { NotebookView } from "../notebook/NotebookView";
 import { DataView } from "./DataView";
 import { ImageView } from "./ImageView";
+import { TextView } from "./TextView";
 import { BoardView } from "../board/BoardView";
 
 const SAVE_PROBLEM = "Couldn't save the note:";
@@ -405,7 +406,7 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
     const tab = to.tab;
     if (tab.kind === "graph") return "Graph";
     if (tab.kind === "pdf") return paperTitles.get(tab.path) ?? fileName(tab.path);
-    return tab.kind === "image" || tab.kind === "data" ? fileName(tab.path) : nameOf(tab.path);
+    return tab.kind === "image" || tab.kind === "data" || tab.kind === "text" ? fileName(tab.path) : nameOf(tab.path);
   }
   // (Zotero's papers, for the [[ and @ lists, are read again once Zotero changes, and the papers
   // cited brought up to date.)
@@ -1344,7 +1345,7 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
                 ? "Graph"
                 : tab.kind === "pdf"
                   ? (paperTitles.get(tab.path) ?? fileName(tab.path))
-                  : tab.kind === "image" || tab.kind === "data"
+                  : tab.kind === "image" || tab.kind === "data" || tab.kind === "text"
                   ? fileName(tab.path)
                   : nameOf(tab.path)
             }
@@ -1380,6 +1381,8 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
                 <ImageView key={tab.path} path={tab.path} version={saves} />
               ) : tab.kind === "data" ? (
                 <DataView key={tab.path} path={tab.path} autosave={autosave} modified={modifiedOf(files ?? [], tab.path)} />
+              ) : tab.kind === "text" ? (
+                <TextView key={tab.path} path={tab.path} autosave={autosave} onEdited={keepNote} />
               ) : tab.kind === "notebook" ? (
                 <NotebookView
                   key={tab.path}
