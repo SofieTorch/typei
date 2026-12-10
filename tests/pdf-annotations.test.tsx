@@ -133,6 +133,39 @@ async function sourceNoteWithCursor() {
   return `${text.slice(0, head)}|${text.slice(head)}`;
 }
 
+/**
+ * The reader fits the pane's width (1248 wide alone, 648 once a pane is beside it), and its pages
+ * are one after another, as tall as they're shown: the test browser lays nothing out.
+ */
+function fitThePaneWidth() {
+  const split = () => document.querySelector('[role="separator"][aria-label="Resize panes"]') !== null;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(element: Element) {
+        if (!element.hasAttribute("data-pdf-scroller")) return;
+        const entry = { target: element, contentRect: { width: split() ? 648 : 1248 } } as unknown as ResizeObserverEntry;
+        this.callback([entry], this as unknown as ResizeObserver);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const scroller = () => document.querySelector<HTMLElement>("[data-pdf-scroller]")!;
+  const height = (page: Element) => parseFloat((page as HTMLElement).style.height);
+  const layout = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const number = Number((this as HTMLElement).dataset?.page ?? 0);
+    if (!number || this.getAttribute("role") !== "img") return { top: 0, bottom: 600, left: 0, right: 600, width: 600, height: 600 } as DOMRect;
+    const pages = [...scroller().querySelectorAll('[role="img"][data-page]')];
+    const top = pages.slice(0, number - 1).reduce((sum, page) => sum + height(page), 0) - scroller().scrollTop;
+    return { top, bottom: top + height(pages[number - 1]), left: 0, right: 600, width: 600, height: height(pages[number - 1]) } as DOMRect;
+  });
+  onTestFinished(() => layout.mockRestore());
+  return { scroller, height };
+}
+
 describe("Highlighting text", () => {
   it("selecting text offers highlighting it in a colour, or copying it to cite it", async () => {
     await select(await openPdf(), "The dominant sequence");
@@ -823,6 +856,24 @@ describe("Adding a note", () => {
     await vi.waitFor(() => expect(page.parentElement!.parentElement!.scrollTop).toBe(1234));
   });
 
+  it("the reader keeps the page you were reading when the note opens beside it, though its pane gets narrower", async () => {
+    notes["Papers/attention notes.typ"] = SOURCE;
+    const { scroller, height } = fitThePaneWidth();
+    await openPdf();
+    // Halfway down page 2.
+    const pageTwo = () => screen.getByRole("img", { name: "Page 2" });
+    scroller().scrollTop = height(pageTwo()) * 1.5;
+    fireEvent.scroll(scroller());
+
+    await userEvent.click(screen.getByRole("button", { name: "Add a note on the page" }));
+    fireEvent.pointerDown(screen.getByRole("img", { name: "Page 2" }), { clientX: 120, clientY: 300, button: 0 });
+    await into("attention notes.typ");
+    await sourceNoteWithCursor();
+
+    // Still halfway down page 2, at the narrower pane's size.
+    await vi.waitFor(() => expect(scroller().scrollTop).toBe(height(pageTwo()) * 1.5));
+  });
+
   it("on an area of a page, chosen with Select an area", async () => {
     const page = await openPdf();
     await userEvent.click(screen.getByRole("button", { name: "Select an area" }));
@@ -1481,6 +1532,22 @@ describe("The paper's note, from the toolbar", () => {
     expect(note).toContain("title: Attention Is All You Need");
     expect(note).toContain("year: 2017");
     expect(note).not.toContain("#footnote");
+  });
+
+  it("making it keeps the PDF at the page you were reading, though the PDF's pane gets narrower", async () => {
+    const { scroller, height } = fitThePaneWidth();
+    await openPdf();
+    // Halfway down page 2.
+    const pageTwo = () => screen.getByRole("img", { name: "Page 2" });
+    scroller().scrollTop = height(pageTwo()) * 1.5;
+    fireEvent.scroll(scroller());
+
+    await userEvent.click(within(screen.getByRole("toolbar", { name: "PDF" })).getByRole("button", { name: "Open the paper's note" }));
+    await screen.findByRole("textbox", { name: "attention notes.typ" });
+
+    // Still halfway down page 2, at the narrower pane's size.
+    await vi.waitFor(() => expect(scroller().scrollTop).toBe(height(pageTwo()) * 1.5));
+    expect(within(screen.getByRole("toolbar", { name: "PDF" })).getByRole("textbox", { name: "Page" })).toHaveValue("2");
   });
 
   it("a note that only cites the PDF isn't its note: one is still made", async () => {

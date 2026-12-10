@@ -160,6 +160,16 @@ describe("Deleting a file from the explorer", () => {
     expect(api.deleteFile).not.toHaveBeenCalled();
   });
 
+  it("Escape is used up in cancelling, so the Mac doesn't also take it to leave full screen", async () => {
+    await openWorkspace();
+    await userEvent.click(within(rightClick("Paper.typ")).getByRole("menuitem", { name: "Delete" }));
+
+    const notTaken = fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    expect(notTaken).toBe(false);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
   it("confirming deletes it, and it leaves the explorer", async () => {
     await openWorkspace();
     await userEvent.click(within(rightClick("attention.pdf")).getByRole("menuitem", { name: "Delete" }));

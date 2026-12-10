@@ -650,6 +650,31 @@ const marginLayout = ViewPlugin.fromClass(
   },
 );
 
+/**
+ * The browser's caret put back in the text at the cursor once the note is focused. Unfocused, the
+ * note is drawn as it reads (a footnote is a number in the margin), and focused, it's drawn again
+ * for writing; the browser's selection, kept from before, can be left beside the line's new pieces
+ * (at the line's start, say) rather than in its text. CodeMirror counts that as the same place and
+ * leaves it, but WebKit draws the caret elsewhere: past "#footnote[", where the cursor isn't.
+ */
+const caretAfterFocus = EditorView.updateListener.of((update) => {
+  const { view } = update;
+  const { main } = update.state.selection;
+  if (!update.focusChanged || !view.hasFocus || !main.empty) return;
+  let { node, offset } = view.domAtPos(main.head);
+  // (Into the text that follows, unless a widget is there.)
+  while (node.nodeType === Node.ELEMENT_NODE) {
+    const next = node.childNodes[offset];
+    if (!next || next.nodeName === "IMG" || (next as Element).getAttribute?.("contenteditable") === "false") break;
+    node = next;
+    offset = 0;
+  }
+  if (node.nodeType !== Node.TEXT_NODE) return;
+  const selection = view.contentDOM.ownerDocument.getSelection();
+  if (!selection || (selection.isCollapsed && selection.anchorNode === node && selection.anchorOffset === offset)) return;
+  selection.collapse(node, offset);
+});
+
 export function livePreview(format: Format) {
   const plugin = ViewPlugin.fromClass(
     class {
@@ -665,7 +690,7 @@ export function livePreview(format: Format) {
     },
     { decorations: (plugin) => plugin.decorations },
   );
-  return [plugin, marginLayout, theme];
+  return [plugin, marginLayout, caretAfterFocus, theme];
 }
 
 const theme = EditorView.theme({

@@ -67,8 +67,12 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 const SMALLEST = 0.25;
 const BIGGEST = 4;
 
-/** Where each PDF was read up to, and its zoom: drawn again (as a pane splits), it stays there. */
-const places = new Map<string, { top: number; left: number; zoom: Zoom }>();
+/**
+ * Where each PDF was read up to, and its zoom: drawn again (as a pane splits), it stays there. The
+ * page and how far into it (in its points) is the place: fitting a narrower pane, the pages are
+ * smaller, and the same pixels down would be further on (`top` is for before its pages are known).
+ */
+const places = new Map<string, { top: number; left: number; zoom: Zoom; at?: { page: number; into: number } }>();
 /** Forgets where each PDF was read (for tests). */
 export const forgetPdfPlaces = () => places.clear();
 /** Whether the margin's notes are shown (the toolbar's switch): for every PDF, while the app is open. */
@@ -927,18 +931,24 @@ export function PdfView({
   const remember = () => {
     const box = scroller.current;
     // (Not before its pages are there: it would be at the top.)
-    if (box && document) places.set(path, { top: box.scrollTop, left: box.scrollLeft, zoom });
+    if (!box || !document) return;
+    // (The page only once it's laid out: before, every page is nowhere, and it'd be page 1's top.)
+    const at = here();
+    const laidOut = at && pageBoxes.current.get(at.page)!.getBoundingClientRect().height > 0;
+    places.set(path, { top: box.scrollTop, left: box.scrollLeft, zoom, ...(laidOut && { at }) });
   };
   useEffect(remember, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
   // Back where it was, once its pages are there.
   useLayoutEffect(() => {
     // (Unless it's gone back to: then where you were then.)
     if (!document || placeReady(path)) return;
-    const place = places.get(path);
+    const kept = places.get(path);
     const box = scroller.current;
-    if (!place || !box) return;
-    box.scrollTop = place.top;
-    box.scrollLeft = place.left;
+    if (!kept || !box) return;
+    // (Kept as the place to stay at as the zoom changes: the pane's width measured, the margin shown.)
+    if (kept.at && goToSpot(kept.at)) place.current = kept.at;
+    else box.scrollTop = kept.top;
+    box.scrollLeft = kept.left;
   }, [document]); // eslint-disable-line react-hooks/exhaustive-deps
   /**
    * Pinching (or ⌘/Ctrl and scrolling): while it lasts, the pages are scaled as they are, at once;

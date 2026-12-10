@@ -102,11 +102,13 @@ pub struct EditorSettings {
     pub board_background: BoardBackground,
     /// The font code is written in, in notes; `None` is the app's own, JetBrains Mono.
     pub code_font: Option<String>,
+    /// Whether right-click menus offer Open in VS Code (for developers; off at first).
+    pub open_in_vs_code: bool,
 }
 
 impl Default for EditorSettings {
     fn default() -> Self {
-        Self { block_handles: true, board_background: BoardBackground::Plain, code_font: None }
+        Self { block_handles: true, board_background: BoardBackground::Plain, code_font: None, open_in_vs_code: false }
     }
 }
 

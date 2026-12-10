@@ -1,5 +1,9 @@
 import { startCompletion } from "@codemirror/autocomplete";
-import { mdiCodeTags, mdiFileDocumentMultipleOutline } from "@mdi/js";
+import {
+  mdiCodeTags,
+  mdiFileDocumentMultipleOutline,
+  mdiMicrosoftVisualStudioCode,
+} from "@mdi/js";
 import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -160,6 +164,8 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
     boardBackground: "plain",
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Whether VS Code is on the computer (looked for again as Settings opens). */
+  const [vsCodeFound, setVsCodeFound] = useState<boolean>();
   /** The palette, when open: what was typed at first ("" for notes, ">" for commands). */
   const [palette, setPalette] = useState<string>();
   /** A match to select in a note, once it's open (a new object each time, to select it again). */
@@ -543,6 +549,24 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
   /** Opens a file the app doesn't show: a link file's address in the browser, others in their own app. */
   const openOutside = (path: string) =>
     isLinkFile(path) ? api.openLink(path) : api.openFile(path);
+
+  /** Opening in VS Code (a setting, for developers), when VS Code is on the computer. */
+  const vsCodeOffered = !!editorSettings.openInVsCode && !!vsCodeFound;
+
+  useEffect(() => {
+    api.vsCodeInstalled().then(setVsCodeFound, () => setVsCodeFound(false));
+  }, [settingsOpen]);
+
+  /** Opens a file, a folder or ("") the whole workspace in VS Code. */
+  function openInVsCode(path: string) {
+    api.openInVsCode(path).then(
+      () => setProblem(undefined),
+      (reason) =>
+        setProblem(
+          `Couldn't open “${path ? fileName(path) : workspace.name}” in VS Code: ${reason}`,
+        ),
+    );
+  }
 
   /** A file clicked in the explorer. */
   function openFromExplorer(path: string, newPane: boolean) {
@@ -1176,6 +1200,7 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
     highlightedPath: activeFile(panes),
     withMistakes,
     onOpen: openFromExplorer,
+    onOpenInVsCode: vsCodeOffered ? openInVsCode : undefined,
     renaming: renamingPath
       ? {
           path: renamingPath,
@@ -1322,8 +1347,8 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
               forward: stepLabel(group.id, "forward"),
               go: (direction) => navigate(direction, group.id),
             })}
-            tabMenu={(tab) =>
-              tab.kind === "note" && noteFormat(tab.path) === "typst"
+            tabMenu={(tab) => [
+              ...(tab.kind === "note" && noteFormat(tab.path) === "typst"
                 ? [
                     {
                       label: showPages ? "Hide Preview" : "Show Preview",
@@ -1338,8 +1363,18 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
                       run: () => toggleCode(tab.path),
                     },
                   ]
-                : []
-            }
+                : []),
+              // (Not for the graph, or a Zotero paper: they aren't files in the workspace.)
+              ...(vsCodeOffered && "path" in tab && !tab.path.startsWith("zotero:")
+                ? [
+                    {
+                      label: "Open in VS Code",
+                      icon: mdiMicrosoftVisualStudioCode,
+                      run: () => openInVsCode(tab.path),
+                    },
+                  ]
+                : []),
+            ]}
             label={(tab) =>
               tab.kind === "graph"
                 ? "Graph"
@@ -1481,6 +1516,7 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
         <SettingsDialog
           settings={editorSettings}
           onChange={changeEditorSettings}
+          vsCodeFound={vsCodeFound}
           sidebarSide={layout.side}
           onSidebarSideChange={(side) => changeLayout((l) => ({ ...l, side }))}
           onClose={() => setSettingsOpen(false)}

@@ -48,6 +48,8 @@ type Props = {
   renaming?: Renaming;
   /** Opens a file; `newPane` with ⌥ held (or right-click › Open in new pane), beside the active pane. */
   onOpen: (path: string, newPane: boolean) => void;
+  /** Opens a file, a folder or ("") the whole workspace in VS Code: when that's offered (a setting). */
+  onOpenInVsCode?: (path: string) => void;
   onTogglePinned: () => void;
   /** A new note or folder in a folder (else the selected one's). */
   onNewNote: (folder?: string) => void;
@@ -99,6 +101,7 @@ export function FileExplorer({
   renaming,
   withMistakes,
   onOpen,
+  onOpenInVsCode,
   onTogglePinned,
   onNewNote,
   onNewFolder,
@@ -555,6 +558,7 @@ export function FileExplorer({
           on={menu.on}
           items={several.has(menu.path) ? outermost(shown).length : undefined}
           onOpenInNewPane={opens(menu.path) ? () => onOpen(menu.path, true) : undefined}
+          onOpenInVsCode={onOpenInVsCode && (() => onOpenInVsCode(menu.path))}
           onNewNote={() => onNewNote(menu.path)}
           onNewFolder={() => onNewFolder(menu.path)}
           onNewLink={() => setLinkInto(menu.path)}

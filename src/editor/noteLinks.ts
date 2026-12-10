@@ -910,11 +910,14 @@ const flashField = StateField.define<DecorationSet>({
  * highlighted for a moment. False if the note has no such part.
  */
 export function goToPart(view: EditorView, format: Format, anchor: string) {
+  // (Focused before the cursor goes there, so it lands in the note as it's drawn for writing: a
+  // footnote next to it shows its code. Drawn as it's read and then redrawn, WebKit's caret is left
+  // out of place, past "#footnote[".)
   // "end": the cursor at the end, to write there (under a new annotation).
   if (anchor === "end") {
+    view.focus();
     const end = view.state.doc.length;
     view.dispatch({ selection: { anchor: end }, effects: EditorView.scrollIntoView(end, { y: "center" }) });
-    view.focus();
     return true;
   }
   // "before=…": the cursor just before that text (the last time it's there), to write there.
@@ -928,22 +931,22 @@ export function goToPart(view: EditorView, format: Format, anchor: string) {
     const at = view.state.doc.toString().lastIndexOf(wanted);
     if (at < 0 || !wanted) return false;
     const line = view.state.doc.lineAt(at);
+    view.focus();
     view.dispatch({
       selection: { anchor: at },
       effects: [EditorView.scrollIntoView(at, { y: "center" }), flash.of({ from: line.from, to: line.to })],
     });
-    view.focus();
     setTimeout(() => view.dom.isConnected && view.dispatch({ effects: flash.of(null) }), 1200);
     return true;
   }
   const found = findPart(view.state.doc.toString(), format, anchor);
   if (!found) return false;
+  view.focus();
   view.dispatch({
     // (Text from the note is selected; a heading or paragraph, the cursor goes to its start.)
     selection: anchor.startsWith("quote=") ? { anchor: found.from, head: found.to } : { anchor: found.from },
     effects: [EditorView.scrollIntoView(found.from, { y: "center" }), flash.of(found)],
   });
-  view.focus();
   setTimeout(() => view.dom.isConnected && view.dispatch({ effects: flash.of(null) }), 1200);
   return true;
 }

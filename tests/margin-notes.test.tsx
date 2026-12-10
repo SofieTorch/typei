@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
 import App from "../src/App";
+import { goToPart } from "../src/editor/noteLinks";
 import { file, setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
@@ -59,6 +60,59 @@ describe("Footnotes in the margin", () => {
     expect(editor).toHaveTextContent("#footnote[Of course this isn't always true.]");
     const view = EditorView.findFromDOM(editor)!;
     expect(view.state.sliceDoc(view.state.selection.main.head, view.state.selection.main.head + 9)).toBe("Of course");
+  });
+});
+
+describe("Going to a footnote from elsewhere (a PDF's Add note puts the cursor before its footnote)", () => {
+  const CITATION = '#footnote[#link("attention.pdf#page=3")[attention, p. 3]]';
+
+  async function goBeforeTheFootnote() {
+    notes = { "Paper.typ": `Notes.\n\n${CITATION}\n` };
+    const editor = await openNote();
+    const view = EditorView.findFromDOM(editor)!;
+    goToPart(view, "typst", `before=${encodeURIComponent(CITATION)}`);
+    return { editor, view, at: notes["Paper.typ"].indexOf(CITATION) };
+  }
+
+  it("the footnote's code is already shown when the cursor lands, so the caret is drawn where the cursor is", async () => {
+    const { editor, view, at } = await goBeforeTheFootnote();
+
+    // (Drawn as a margin number first and redrawn once focused, WebKit's caret slid past "#footnote[".)
+    expect(view.state.selection.main.head).toBe(at);
+    const line = editor.querySelectorAll(".cm-line")[2];
+    expect(line).toHaveTextContent("#footnote[attention, p. 3]");
+    expect(line.querySelector(".cm-footnote-ref")).toBeNull();
+    const selection = document.getSelection()!;
+    expect(line.contains(selection.anchorNode)).toBe(true);
+    expect(view.posAtDOM(selection.anchorNode!, selection.anchorOffset)).toBe(at);
+  });
+
+  it("← and → go one character from there, and typing goes before the footnote", async () => {
+    const { view, at } = await goBeforeTheFootnote();
+
+    expect(view.moveByChar(view.state.selection.main, false).head).toBe(at - 1);
+    expect(view.moveByChar(view.state.selection.main, true).head).toBe(at + 1);
+    await userEvent.keyboard("Fast.");
+    expect(view.state.doc.toString()).toBe(`Notes.\n\nFast.${CITATION}\n`);
+  });
+
+  it("a cursor put before it while the note isn't focused is drawn there once the note is focused", async () => {
+    notes = { "Paper.typ": `Notes.\n\n${CITATION}\n` };
+    const editor = await openNote();
+    const view = EditorView.findFromDOM(editor)!;
+    const at = notes["Paper.typ"].indexOf(CITATION);
+
+    // (As when focus goes elsewhere and comes back: the note is drawn as it reads, then for writing.)
+    view.dispatch({ selection: { anchor: at } });
+    view.focus();
+    await vi.waitFor(() => expect(editor.querySelectorAll(".cm-line")[2]).toHaveTextContent("#footnote[attention, p. 3]"));
+
+    // In the text at the cursor, not beside the line's pieces: WebKit drew that past "#footnote[".
+    const selection = document.getSelection()!;
+    expect(selection.anchorNode?.nodeType).toBe(Node.TEXT_NODE);
+    expect(selection.anchorNode?.textContent).toBe("#footnote[");
+    expect(selection.anchorOffset).toBe(0);
+    expect(view.state.selection.main.head).toBe(at);
   });
 });
 

@@ -361,6 +361,16 @@ mod editor_settings {
     }
 
     #[test]
+    fn opening_in_vs_code_is_off_by_default_and_a_choice_is_remembered() {
+        let dir = TempDir::new().unwrap();
+        assert!(!editor_settings(&settings_in(&dir)).open_in_vs_code);
+
+        save_editor_settings(&settings_in(&dir), &EditorSettings { open_in_vs_code: true, ..Default::default() }).unwrap();
+
+        assert!(editor_settings(&settings_in(&dir)).open_in_vs_code);
+    }
+
+    #[test]
     fn settings_saved_before_boards_existed_still_load() {
         let dir = TempDir::new().unwrap();
         save_editor_settings(&settings_in(&dir), &EditorSettings { block_handles: false, ..Default::default() }).unwrap();

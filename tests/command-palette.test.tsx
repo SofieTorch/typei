@@ -7,7 +7,7 @@
 // with the match selected, or found on its page.
 
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
@@ -153,6 +153,15 @@ describe("Finding a note (⌘P)", () => {
 
     await userEvent.keyboard("{Escape}");
 
+    expect(screen.queryByRole("dialog", { name: "Go to file or command" })).not.toBeInTheDocument();
+  });
+
+  it("Escape is used up in closing it, so the Mac doesn't also take it to leave full screen", async () => {
+    await openPalette();
+
+    const notTaken = fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+
+    expect(notTaken).toBe(false);
     expect(screen.queryByRole("dialog", { name: "Go to file or command" })).not.toBeInTheDocument();
   });
 

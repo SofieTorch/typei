@@ -22,7 +22,10 @@ export function ConfirmDelete({ name, files, folder, onDelete, onCancel }: Props
   useEffect(() => {
     cancel.current?.focus();
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onCancel();
+      // Taken here: left unhandled, the Mac also gets it, and leaves full screen.
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onCancel();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

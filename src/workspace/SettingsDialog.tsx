@@ -9,6 +9,8 @@ import { Select } from "../ui/Select";
 type Props = {
   settings: EditorSettings;
   onChange: (settings: EditorSettings) => void;
+  /** Whether VS Code is on the computer (not known yet: undefined). */
+  vsCodeFound?: boolean;
   /** The open workspace's sidebar side (kept for that workspace). */
   sidebarSide: ExplorerLayout["side"];
   onSidebarSideChange: (side: ExplorerLayout["side"]) => void;
@@ -19,7 +21,7 @@ type Props = {
  * Settings for how the app behaves in every workspace, and for the open workspace, in a floating
  * card over the window.
  */
-export function SettingsDialog({ settings, onChange, sidebarSide, onSidebarSideChange, onClose }: Props) {
+export function SettingsDialog({ settings, onChange, vsCodeFound, sidebarSide, onSidebarSideChange, onClose }: Props) {
   const card = useRef<HTMLDivElement>(null);
   const [fonts, setFonts] = useState<string[]>([]);
 
@@ -30,7 +32,10 @@ export function SettingsDialog({ settings, onChange, sidebarSide, onSidebarSideC
   useEffect(() => {
     card.current?.focus();
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      // Taken here: left unhandled, the Mac also gets it, and leaves full screen.
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -73,6 +78,17 @@ export function SettingsDialog({ settings, onChange, sidebarSide, onSidebarSideC
         />
         <h3 className="mt-3 mb-1 text-xs font-medium tracking-wide text-neutral-500 uppercase">Zotero</h3>
         <ZoteroFolder />
+        <h3 className="mt-3 mb-1 text-xs font-medium tracking-wide text-neutral-500 uppercase">Developer</h3>
+        <Toggle
+          label="Open in VS Code"
+          description={
+            vsCodeFound === false
+              ? "VS Code wasn't found on this computer."
+              : "In the right-click menus of files, folders and tabs."
+          }
+          checked={settings.openInVsCode ?? false}
+          onChange={(openInVsCode) => onChange({ ...settings, openInVsCode })}
+        />
         <h3 className="mt-3 mb-1 text-xs font-medium tracking-wide text-neutral-500 uppercase">This workspace</h3>
         <Choice
           label="Sidebar"

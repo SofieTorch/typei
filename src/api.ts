@@ -618,6 +618,16 @@ export function openFile(path: string): Promise<void> {
   return invoke("open_file", { path });
 }
 
+/** Whether VS Code is on this computer (to offer opening things in it). */
+export function vsCodeInstalled(): Promise<boolean> {
+  return invoke("vscode_installed");
+}
+
+/** Opens the workspace (""), a folder or a file in VS Code; rejects with a readable reason. */
+export function openInVsCode(path: string): Promise<void> {
+  return invoke("open_in_vscode", { path });
+}
+
 /** Opens the address in a link file (.url, .webloc) in the browser. */
 export function openLink(path: string): Promise<void> {
   return invoke("open_link", { path });
@@ -644,6 +654,8 @@ export type EditorSettings = {
   boardBackground: BoardBackground;
   /** The font code is written in, in notes; none is the app's own, JetBrains Mono. */
   codeFont?: string | null;
+  /** Whether right-click menus offer Open in VS Code (for developers; off at first). */
+  openInVsCode?: boolean;
 };
 export type BoardBackground = "plain" | "grid";
 

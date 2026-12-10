@@ -51,6 +51,15 @@ describe("The settings panel", () => {
     expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
   });
 
+  it("Escape is used up in closing them, so the Mac doesn't also take it to leave full screen", async () => {
+    await openSettings();
+
+    const notTaken = fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    expect(notTaken).toBe(false);
+    expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
+  });
+
   it("closes with its close button", async () => {
     const settings = await openSettings();
 

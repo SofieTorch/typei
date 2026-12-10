@@ -22,6 +22,7 @@ pub mod renaming;
 pub mod search;
 pub mod slash;
 pub mod tables;
+pub mod vscode;
 mod typst_world;
 pub mod watch;
 pub mod wikilinks;
@@ -583,6 +584,20 @@ fn open_link(app: AppHandle, current: State<CurrentWorkspace>, path: String) -> 
     app.opener().open_url(address, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Whether VS Code is on this computer (to offer opening things in it).
+#[tauri::command]
+fn vscode_installed() -> bool {
+    vscode::code().is_some()
+}
+
+/// Opens the workspace (""), a folder or a file in VS Code.
+#[tauri::command]
+fn open_in_vscode(current: State<CurrentWorkspace>, path: String) -> Result<(), String> {
+    let target = vscode::checked_target(&current.path()?, &path)?;
+    let code = vscode::code().ok_or("VS Code wasn't found on this computer.")?;
+    vscode::open(&code, &target)
+}
+
 /// Makes a link file in a folder ("" for the top); returns its path.
 #[tauri::command]
 fn create_link(current: State<CurrentWorkspace>, folder: String, name: String, address: String) -> Result<String, String> {
@@ -1131,6 +1146,8 @@ pub fn run() {
             get_hidden_in_library,
             save_hidden_in_library,
             save_editor_settings,
+            vscode_installed,
+            open_in_vscode,
             parse_properties,
             write_properties,
             read_page_settings,

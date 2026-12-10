@@ -261,8 +261,11 @@ export function CommandPalette({ initial, files, commands, onOpenFile, onOpenPap
           placeholder="Search files and Zotero, or type > for commands"
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Escape") onClose();
-            else if (event.key === "Enter") items[selected]?.choose();
+            // Escape is taken here: left unhandled, the Mac also gets it, and leaves full screen.
+            if (event.key === "Escape") {
+              event.preventDefault();
+              onClose();
+            } else if (event.key === "Enter") items[selected]?.choose();
             else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               const step = event.key === "ArrowDown" ? 1 : -1;
