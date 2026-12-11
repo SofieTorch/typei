@@ -2,6 +2,7 @@
 // those the backend reads. Kept here, so the note can be drawn without waiting.
 
 import * as api from "../api";
+import { registerWorkspaceCache } from "../workspace/sessionCaches";
 
 type Read = api.TableCells | { error: string };
 
@@ -54,8 +55,9 @@ export function onTablesRead(listener: () => void) {
   return () => readListeners.delete(listener);
 }
 
-/** Forgets what tables were read as (for tests, which each use their own fake backend). */
+/** Forgets what tables were read as (for tests, and when a workspace closes). */
 export function forgetTableReads() {
   reads.clear();
   reading.clear();
 }
+registerWorkspaceCache(forgetTableReads);

@@ -3,12 +3,12 @@
 // src-tauri/tests/slash_commands.rs; these tests are about using the menu.
 
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
-import App from "../src/App";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
@@ -29,23 +29,14 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = { "Paper.typ": "Intro.\n", "Todo.md": "" };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
   vi.mocked(api.slashCommands).mockImplementation(async (format) => (format === "typst" ? typst : markdown));
 });
 
 async function openNote(name = "Paper.typ") {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  const editor = await screen.findByRole("textbox", { name });
-  const view = EditorView.findFromDOM(editor)!;
-  act(() => {
-    view.focus();
-    view.dispatch({ selection: { anchor: view.state.doc.length } });
-  });
-  return view;
+  const rendered = renderEditor(notes[name], { name });
+  rendered.setCursor(rendered.view.state.doc.length);
+  return rendered.view;
 }
 
 const menu = () => screen.findByRole("listbox");

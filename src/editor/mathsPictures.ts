@@ -3,6 +3,7 @@
 // elsewhere in the note).
 
 import * as api from "../api";
+import { registerWorkspaceCache } from "../workspace/sessionCaches";
 
 export type MathsPicture = { svg: string } | { error: string };
 
@@ -147,10 +148,11 @@ export async function redrawBlocksReadingFiles() {
 export const drawnPicture = maths.drawn;
 export const drawPicture = maths.draw;
 
-/** Forgets every picture (for tests, which each use their own fake compiler). */
+/** Forgets every picture (for tests, and when a workspace closes). */
 export function forgetMathsPictures() {
   for (const cache of caches) {
     cache.drawn.clear();
     cache.drawing.clear();
   }
 }
+registerWorkspaceCache(forgetMathsPictures);

@@ -4,6 +4,7 @@
 
 import { type Completion, type CompletionContext, type CompletionResult, type CompletionSource, startCompletion } from "@codemirror/autocomplete";
 import * as api from "../api";
+import { registerAppCache } from "../workspace/sessionCaches";
 import { csvTable } from "./dataCode";
 import type { Format } from "./formatting";
 
@@ -18,6 +19,7 @@ const commandsFor = (format: Format) => {
 export function forgetSlashCommands() {
   commands.clear();
 }
+registerAppCache(forgetSlashCommands);
 
 /**
  * Image: the image code, with the workspace's images suggested for its address (see

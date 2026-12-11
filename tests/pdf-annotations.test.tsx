@@ -23,8 +23,10 @@ import App from "../src/App";
 import { findCitations } from "../src/pdf/annotations";
 import { readPart, writePart } from "../src/board/board";
 import * as pdf from "../src/workspace/pdf";
-import { chooseInMenu, file, folder, setUpFakeBackend } from "./support/fake-backend";
+import { chooseInMenu, file, folder } from "./support/fake-backend";
 import { useFakeProperties } from "./support/fake-properties";
+import { mockPdfDocument, selectPdfText, stubPdfSelectionGeometry } from "./support/pdf-harness";
+import { setUpWorkspace } from "./support/workspace-harness";
 
 vi.mock("../src/api");
 vi.mock("../src/workspace/pdf");
@@ -36,43 +38,25 @@ const ANNOTATIONS = "Papers/attention.annotations.json";
 let notes: Record<string, string>;
 
 beforeEach(() => {
-  setUpFakeBackend();
+  ({ notes } = setUpWorkspace({
+    notes: { "Ideas.typ": "Nothing yet." },
+    files: (current) => [
+      folder("Papers", [file("Papers/attention.pdf"), ...Object.keys(current).filter((p) => p.startsWith("Papers/")).map(file)]),
+      ...Object.keys(current).filter((p) => !p.includes("/")).map(file),
+    ],
+  }));
   useFakeProperties();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
-  notes = { "Ideas.typ": "Nothing yet." };
-  vi.mocked(api.listFiles).mockImplementation(async () => [
-    folder("Papers", [file("Papers/attention.pdf"), ...Object.keys(notes).filter((p) => p.startsWith("Papers/")).map(file)]),
-    ...Object.keys(notes).filter((p) => !p.includes("/")).map(file),
-  ]);
-  vi.mocked(api.readNote).mockImplementation(async (path) => {
-    if (!(path in notes)) throw new Error("This note doesn't exist anymore.");
-    return notes[path];
-  });
-  vi.mocked(api.saveNote).mockImplementation(async (path, text) => void (notes[path] = text));
-  vi.mocked(api.createNoteAt).mockImplementation(async (path) => {
-    notes[path] = "";
-    return path;
-  });
   vi.mocked(api.notesLinkingTo).mockImplementation(async () =>
     Object.keys(notes).filter((path) => /\.(typ|md)$/.test(path) && notes[path].includes("attention.pdf")),
   );
   vi.mocked(api.readWorkspaceFile).mockResolvedValue(new ArrayBuffer(4));
-  vi.mocked(pdf.openPdf).mockResolvedValue({
+  mockPdfDocument({
     pages: 3,
-    close: () => {},
-    info: async () => ({ title: "Attention Is All You Need", authors: ["Vaswani", "Shazeer"], year: 2017 }),
-    page: async (number) => ({
-      width: 600,
-      height: 800,
-      draw: async () => {},
-      text: async (container: HTMLElement) => {
-        container.innerHTML = number === 3 ? `<span>The dominant sequence</span><br><span>transduction models are complex.</span>` : "<span>Other words.</span>";
-      },
-    }),
+    info: { title: "Attention Is All You Need", authors: ["Vaswani", "Shazeer"], year: 2017 },
+    pageHtml: (number) =>
+      number === 3 ? `<span>The dominant sequence</span><br><span>transduction models are complex.</span>` : "<span>Other words.</span>",
   });
-  // (The test browser doesn't lay text out: each passage is somewhere on its page.)
-  Range.prototype.getClientRects = () => [{ left: 10, top: 40, width: 200, height: 14, right: 210, bottom: 54 }] as unknown as DOMRectList;
-  Element.prototype.scrollIntoView = vi.fn();
+  stubPdfSelectionGeometry();
 });
 
 async function openPdf() {
@@ -85,18 +69,7 @@ async function openPdf() {
 }
 
 /** Selects text on a page, as the mouse does, and lets go. */
-async function select(page: HTMLElement, text: string) {
-  const layer = page.querySelector(".textLayer")!;
-  const span = [...layer.querySelectorAll("span")].find((s) => s.textContent!.includes(text))!;
-  const node = span.firstChild!;
-  const at = node.textContent!.indexOf(text);
-  const range = document.createRange();
-  range.setStart(node, at);
-  range.setEnd(node, at + text.length);
-  window.getSelection()!.removeAllRanges();
-  window.getSelection()!.addRange(range);
-  fireEvent.mouseUp(span);
-}
+const select = selectPdfText;
 
 const bar = () => screen.findByRole("toolbar", { name: "Selected text" });
 

@@ -15,30 +15,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
 import App from "../src/App";
 import * as pdf from "../src/workspace/pdf";
-import { file, folder, setUpFakeBackend, zoteroChangedOnDisk } from "./support/fake-backend";
+import { file, folder, zoteroChangedOnDisk } from "./support/fake-backend";
+import { mockPdfDocument } from "./support/pdf-harness";
+import { setUpWorkspace } from "./support/workspace-harness";
 
 vi.mock("../src/api");
 vi.mock("../src/workspace/pdf");
 
-const drawn: { page: number; scale: number }[] = [];
+let drawn: { page: number; scale: number }[] = [];
 
 beforeEach(() => {
-  setUpFakeBackend();
-  drawn.length = 0;
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
-  vi.mocked(api.listFiles).mockResolvedValue([folder("Papers", [file("Papers/attention.pdf")]), file("Paper.typ")]);
-  vi.mocked(api.readNote).mockResolvedValue("Some text.");
-  vi.mocked(api.readWorkspaceFile).mockResolvedValue(new ArrayBuffer(4));
-  vi.mocked(pdf.openPdf).mockResolvedValue({
-    pages: 3,
-    close: () => {},
-    page: async (number) => ({
-      width: 600,
-      height: 800,
-      draw: async (_canvas, scale) => void drawn.push({ page: number, scale }),
-      text: async () => {},
-    }),
+  setUpWorkspace({
+    notes: { "Paper.typ": "Some text." },
+    files: [folder("Papers", [file("Papers/attention.pdf")]), file("Paper.typ")],
   });
+  vi.mocked(api.readWorkspaceFile).mockResolvedValue(new ArrayBuffer(4));
+  drawn = mockPdfDocument({ pages: 3 }).drawn;
 });
 
 async function openPdf() {

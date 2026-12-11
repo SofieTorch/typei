@@ -11,14 +11,14 @@
 // drawn block's), Tab indents and Shift+Tab takes the indent back, as in a code editor.
 
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
-import App from "../src/App";
 import { dropCode } from "../src/editor/dataCode";
 import { smallestChange } from "../src/editor/tableToolbar";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { placeCursor, renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 import { encodeTable } from "./support/table-bytes";
 
 vi.mock("../src/api");
@@ -41,10 +41,7 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = { "Paper.typ": `Intro.\n${TABLE}\nAfter.` };
-  vi.mocked(api.listFiles).mockImplementation(async () => [...Object.keys(notes), "talks.csv"].map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
   vi.mocked(api.readTable).mockImplementation(async (block) => {
     if (block === TABLE || block === EDITED) return cells;
     throw "This table can only be changed as code.";
@@ -62,10 +59,8 @@ beforeEach(() => {
 });
 
 async function openNote() {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name: "Paper.typ" }));
-  const editor = await screen.findByRole("textbox", { name: "Paper.typ" });
-  return { editor, view: EditorView.findFromDOM(editor)! };
+  const { editor, view } = renderEditor(notes["Paper.typ"], { name: "Paper.typ" });
+  return { editor, view };
 }
 
 const optionsButton = () => screen.findByRole("button", { name: "Table options" });
@@ -73,8 +68,11 @@ const optionsButton = () => screen.findByRole("button", { name: "Table options" 
 async function openMenu() {
   const options = await optionsButton();
   await userEvent.hover(options.closest(".cm-drawn-block")!);
-  if (options.getAttribute("aria-expanded") !== "true") await userEvent.click(options);
-  return screen.findByRole("menu", { name: "Table" });
+  const wasOpen = options.getAttribute("aria-expanded") === "true";
+  if (!wasOpen) await userEvent.click(options);
+  const menu = await screen.findByRole("menu", { name: "Table" });
+  if (!wasOpen) await vi.waitFor(() => expect(menu).toHaveFocus());
+  return menu;
 }
 /** An item of the table's menu (opened if it isn't). */
 async function item(name: string | RegExp) {
@@ -86,12 +84,7 @@ async function checkItem(name: string) {
 }
 const text = (view: EditorView) => view.state.doc.toString();
 
-function putCursor(view: EditorView, at: number) {
-  act(() => {
-    view.focus();
-    view.dispatch({ selection: { anchor: at } });
-  });
-}
+const putCursor = placeCursor;
 
 describe("A table typed in the note", () => {
   it("is its code with its picture under it, and a button on the picture opening its menu", async () => {

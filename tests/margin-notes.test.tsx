@@ -3,33 +3,27 @@
 // text on the left. Clicking one shows its code, to edit.
 
 import { EditorView } from "@codemirror/view";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../src/api";
-import App from "../src/App";
 import { goToPart } from "../src/editor/noteLinks";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { openNoteInApp, setUpWorkspace } from "./support/workspace-harness";
 
 vi.mock("../src/api");
 
 let notes: Record<string, string>;
 
 beforeEach(() => {
-  setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
-  notes = {
-    "Paper.typ":
-      "Every decision is a tradeoff#footnote[Of course this isn't always true.].\nMature engineers weigh both sides#footnote[Mostly.]. // check this claim\nThe end.",
-  };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
+  ({ notes } = setUpWorkspace({
+    notes: {
+      "Paper.typ":
+        "Every decision is a tradeoff#footnote[Of course this isn't always true.].\nMature engineers weigh both sides#footnote[Mostly.]. // check this claim\nThe end.",
+    },
+  }));
 });
 
 async function openNote() {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name: "Paper.typ" }));
-  return screen.findByRole("textbox", { name: "Paper.typ" });
+  return (await openNoteInApp("Paper.typ")).editor;
 }
 
 describe("Footnotes in the margin", () => {
@@ -67,7 +61,7 @@ describe("Going to a footnote from elsewhere (a PDF's Add note puts the cursor b
   const CITATION = '#footnote[#link("attention.pdf#page=3")[attention, p. 3]]';
 
   async function goBeforeTheFootnote() {
-    notes = { "Paper.typ": `Notes.\n\n${CITATION}\n` };
+    notes["Paper.typ"] = `Notes.\n\n${CITATION}\n`;
     const editor = await openNote();
     const view = EditorView.findFromDOM(editor)!;
     goToPart(view, "typst", `before=${encodeURIComponent(CITATION)}`);
@@ -97,7 +91,7 @@ describe("Going to a footnote from elsewhere (a PDF's Add note puts the cursor b
   });
 
   it("a cursor put before it while the note isn't focused is drawn there once the note is focused", async () => {
-    notes = { "Paper.typ": `Notes.\n\n${CITATION}\n` };
+    notes["Paper.typ"] = `Notes.\n\n${CITATION}\n`;
     const editor = await openNote();
     const view = EditorView.findFromDOM(editor)!;
     const at = notes["Paper.typ"].indexOf(CITATION);
@@ -118,8 +112,8 @@ describe("Going to a footnote from elsewhere (a PDF's Add note puts the cursor b
 
 describe("Links in footnotes", () => {
   it("a footnote's link can be clicked, to follow it", async () => {
-    notes = { "Paper.typ": 'A claim#footnote[See #link("Other.typ")[the other note].].', "Other.typ": "Other text." };
-    vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
+    notes["Paper.typ"] = 'A claim#footnote[See #link("Other.typ")[the other note].].';
+    notes["Other.typ"] = "Other text.";
     const editor = await openNote();
 
     await userEvent.click(within(within(editor).getByRole("note", { name: "Footnote 1" })).getByText("the other note"));

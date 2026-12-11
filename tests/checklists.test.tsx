@@ -5,13 +5,12 @@
 
 import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../src/api";
-import App from "../src/App";
 import RULE from "../src/editor/checklistRule.typ?raw";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
@@ -19,20 +18,15 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = {
     "Paper.typ": `${RULE}Groceries:\n- [ ] Buy milk\n- [x] Bake bread`,
     "Todo.md": "Groceries:\n- [ ] Buy milk\n- [x] Bake bread",
   };
-  vi.mocked(api.listFiles).mockImplementation(async () => Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
 });
 
 async function openNote(name = "Paper.typ") {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  const editor = await screen.findByRole("textbox", { name });
-  return { editor, view: EditorView.findFromDOM(editor)! };
+  const { editor, view } = renderEditor(notes[name], { name });
+  return { editor, view };
 }
 
 const text = (view: EditorView) => view.state.doc.toString();

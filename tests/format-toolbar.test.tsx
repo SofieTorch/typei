@@ -3,44 +3,35 @@
 // written is specified in tests/text-styles.test.ts.
 
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
-import App from "../src/App";
 import { tooltipSpace } from "../src/editor/selectionToolbar";
+import { renderEditor, selectInEditor } from "./support/editor-harness";
 import { file, folder, setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
 let notes: Record<string, string>;
+let workspaceFiles: api.FileEntry[];
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = {
     "Paper.typ": "Read more papers.\nA #highlight[key] idea.",
     "Todo.md": "Buy milk.",
   };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
+  workspaceFiles = Object.keys(notes).map(file);
 });
 
-async function openNote(name = "Paper.typ") {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  const editor = await screen.findByRole("textbox", { name });
-  return EditorView.findFromDOM(editor)!;
+async function openNote(path = "Paper.typ") {
+  const name = path.split("/").pop()!;
+  return renderEditor(notes[path], { name, path, files: workspaceFiles }).view;
 }
 
 /** Selects `part` (the first time it appears in the note), like dragging over it. */
-function select(view: EditorView, part: string) {
-  const from = view.state.doc.toString().indexOf(part);
-  act(() => {
-    view.focus();
-    view.dispatch({ selection: { anchor: from, head: from + part.length } });
-  });
-}
+const select = selectInEditor;
 
 const toolbar = () => screen.findByRole("toolbar", { name: "Format" });
 const button = async (name: string) =>
@@ -313,11 +304,8 @@ describe("Links", () => {
 
   it("a file's address in the workspace (like a PDF's passage, copied) is linked from the note's folder", async () => {
     notes["Notes/Reading.typ"] = "Read more papers.";
-    vi.mocked(api.listFiles).mockResolvedValue([folder("Notes", [file("Notes/Reading.typ")]), folder("Papers", [file("Papers/attention.pdf")])]);
-    render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Notes" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Reading.typ" }));
-    const view = EditorView.findFromDOM(await screen.findByRole("textbox", { name: "Reading.typ" }))!;
+    workspaceFiles = [folder("Notes", [file("Notes/Reading.typ")]), folder("Papers", [file("Papers/attention.pdf")])];
+    const view = await openNote("Notes/Reading.typ");
     select(view, "papers");
 
     await userEvent.click(await button("Link"));
@@ -574,7 +562,7 @@ describe("Links in Markdown notes", () => {
 
   it("a file's address in the workspace is written as Markdown writes it, spaces as %20", async () => {
     notes["My Papers/attention.pdf"] = "";
-    vi.mocked(api.listFiles).mockResolvedValue([file("Todo.md"), folder("My Papers", [file("My Papers/attention.pdf")])]);
+    workspaceFiles = [file("Todo.md"), folder("My Papers", [file("My Papers/attention.pdf")])];
     const view = await openNote("Todo.md");
     select(view, "milk");
 

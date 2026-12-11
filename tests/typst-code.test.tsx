@@ -6,40 +6,24 @@
 // ⌥Z switches between blocks that scroll and ones that wrap. (Markdown notes have no such code,
 // and are left as they are.)
 
-import { EditorView } from "@codemirror/view";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../src/api";
-import App from "../src/App";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { placeCursor, renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
-let notes: Record<string, string>;
-
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
-  notes = { "Paper.typ": "" };
-  vi.mocked(api.listFiles).mockImplementation(async () => Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
 });
 
 async function openNote(content: string) {
-  notes["Paper.typ"] = content;
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name: "Paper.typ" }));
-  const editor = await screen.findByRole("textbox", { name: "Paper.typ" });
-  return { editor, view: EditorView.findFromDOM(editor.closest<HTMLElement>(".cm-editor")!)! };
+  const { editor, view } = renderEditor(content, { name: "Paper.typ" });
+  return { editor, view };
 }
 
-function cursorAt(view: EditorView, at: number) {
-  act(() => {
-    view.focus();
-    view.dispatch({ selection: { anchor: at } });
-  });
-}
+const cursorAt = placeCursor;
 
 const LONG_LET = "#let title = \"A rather long title for a paper about attention, transformers and much more\"";
 const lineOf = (editor: HTMLElement, text: string) =>

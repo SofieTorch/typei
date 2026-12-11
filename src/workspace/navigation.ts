@@ -8,6 +8,7 @@
 // (`registerPlace`), kept under the file's path (a file is open in one pane at most).
 
 import { groups, type Layout, type Tab } from "./layout";
+import { registerWorkspaceCache } from "./sessionCaches";
 
 export type Place = { tab: Tab; at?: unknown };
 export type Trail = { back: Place[]; forward: Place[] };
@@ -179,3 +180,4 @@ export function forgetPlaces() {
   lastPlaces.clear();
   pending.clear();
 }
+registerWorkspaceCache(forgetPlaces);

@@ -11,38 +11,21 @@
 // items like "+" ones.
 
 import { EditorView } from "@codemirror/view";
-import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../src/api";
-import App from "../src/App";
 import { CHECKLIST_RULE } from "../src/editor/checklists";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditorAtCursor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
-let notes: Record<string, string>;
-
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
-  notes = { "Paper.typ": "", "Todo.md": "" };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
 });
 
 /** Opens a note with some text and the cursor at the "|". */
 async function write(name: string, withCursor: string) {
-  notes[name] = withCursor.replace("|", "");
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  const editor = await screen.findByRole("textbox", { name });
-  const view = EditorView.findFromDOM(editor.closest<HTMLElement>(".cm-editor")!)!;
-  act(() => {
-    view.focus();
-    view.dispatch({ selection: { anchor: withCursor.indexOf("|") } });
-  });
-  return view;
+  return renderEditorAtCursor(withCursor, { name }).view;
 }
 
 /** The note's text, with "|" where the cursor is (without the checklist rule to-dos add). */

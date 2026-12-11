@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 typst-parser/target
 src/editor/typst-parser.wasm
+test-results
+playwright-report

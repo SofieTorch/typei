@@ -16,9 +16,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
 import App from "../src/App";
 import { fileScore } from "../src/pdf/NotePicker";
-import * as pdf from "../src/workspace/pdf";
-import { file, folder, setUpFakeBackend } from "./support/fake-backend";
+import { file, folder } from "./support/fake-backend";
 import { useFakeProperties } from "./support/fake-properties";
+import { mockPdfDocument, selectPdfText, stubPdfSelectionGeometry } from "./support/pdf-harness";
+import { setUpWorkspace } from "./support/workspace-harness";
 
 vi.mock("../src/api");
 vi.mock("../src/workspace/pdf");
@@ -45,47 +46,32 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   cleanup();
-  setUpFakeBackend();
+  ({ notes } = setUpWorkspace({
+    notes: { "Ideas.typ": "Batch inference means running a *model* offline." },
+    files: (current) => [
+      folder("Papers", [
+        file("Papers/attention.pdf"),
+        file("Papers/bert.pdf"),
+        ...Object.keys(current).filter((p) => p.startsWith("Papers/") && !p.endsWith(".json")).map(file),
+      ]),
+      ...Object.keys(current).filter((p) => !p.includes("/")).map(file),
+    ],
+  }));
   useFakeProperties();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
-  notes = { "Ideas.typ": "Batch inference means running a *model* offline." };
-  vi.mocked(api.listFiles).mockImplementation(async () => [
-    folder("Papers", [file("Papers/attention.pdf"), file("Papers/bert.pdf"), ...Object.keys(notes).filter((p) => p.startsWith("Papers/") && !p.endsWith(".json")).map(file)]),
-    ...Object.keys(notes).filter((p) => !p.includes("/")).map(file),
-  ]);
-  vi.mocked(api.readNote).mockImplementation(async (path) => {
-    if (!(path in notes)) throw new Error("This note doesn't exist anymore.");
-    return notes[path];
-  });
-  vi.mocked(api.saveNote).mockImplementation(async (path, text) => void (notes[path] = text));
-  vi.mocked(api.createNoteAt).mockImplementation(async (path) => {
-    notes[path] = "";
-    return path;
-  });
   vi.mocked(api.notesLinkingTo).mockResolvedValue([]);
   vi.mocked(api.zoteroLibrary).mockResolvedValue(ZOTERO);
   vi.mocked(api.readWorkspaceFile).mockResolvedValue(new ArrayBuffer(4));
-  vi.mocked(pdf.openPdf).mockResolvedValue({
+  mockPdfDocument({
     pages: 3,
-    close: () => {},
-    info: async () => ({ title: "Attention Is All You Need" }),
-    page: async (number) => ({
-      width: 600,
-      height: 800,
-      draw: async () => {},
-      text: async (container: HTMLElement) => {
-        container.innerHTML =
-          number === 3
-            ? `<span>The dominant sequence</span><br><span>transduction models are complex.</span>`
-            : number === 2
-              ? `<span>${REFERENCE}</span>`
-              : "<span>Other words.</span>";
-      },
-    }),
+    info: { title: "Attention Is All You Need" },
+    pageHtml: (number) =>
+      number === 3
+        ? `<span>The dominant sequence</span><br><span>transduction models are complex.</span>`
+        : number === 2
+          ? `<span>${REFERENCE}</span>`
+          : "<span>Other words.</span>",
   });
-  // (The test browser doesn't lay text out: each passage is somewhere on its page.)
-  Range.prototype.getClientRects = () => [{ left: 10, top: 40, width: 200, height: 14, right: 210, bottom: 54 }] as unknown as DOMRectList;
-  Element.prototype.scrollIntoView = vi.fn();
+  stubPdfSelectionGeometry();
 });
 
 async function openPdf() {
@@ -98,18 +84,7 @@ async function openPdf() {
 }
 
 /** Selects text on a page, as the mouse does, and lets go. */
-async function select(page: HTMLElement, text: string) {
-  const layer = page.querySelector(".textLayer")!;
-  const span = [...layer.querySelectorAll("span")].find((s) => s.textContent!.includes(text))!;
-  const node = span.firstChild!;
-  const at = node.textContent!.indexOf(text);
-  const range = document.createRange();
-  range.setStart(node, at);
-  range.setEnd(node, at + text.length);
-  window.getSelection()!.removeAllRanges();
-  window.getSelection()!.addRange(range);
-  fireEvent.mouseUp(span);
-}
+const select = selectPdfText;
 
 const bar = () => screen.findByRole("toolbar", { name: "Selected text" });
 const saved = () => JSON.parse(notes[ANNOTATIONS]).annotations;

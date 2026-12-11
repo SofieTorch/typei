@@ -21,6 +21,7 @@ import { fuzzyScore } from "../ui/fuzzy";
 import { fileScore } from "../pdf/NotePicker";
 import { anchorOf, cellSummary, headingsOf, readNotebook } from "../notebook/notebook";
 import { openPdf } from "../workspace/pdf";
+import { registerWorkspaceCache } from "../workspace/sessionCaches";
 import { findFormatting, type Format, noteFormat, type Range } from "./formatting";
 import { CARD_TYPE, type Dragged, writePart } from "../board/board";
 import { anchorFor, findPart, type Part, partMarks, partsOf } from "./linkParts";
@@ -109,6 +110,10 @@ const paperTitle = async (target: string) => (await papersWithPdf()).find((p) =>
 
 /** A PDF's number of pages (each PDF is opened once): the workspace's, or a Zotero paper's. */
 const pageCounts = new Map<string, Promise<number>>();
+registerWorkspaceCache(() => {
+  pageCounts.clear();
+  forgetZoteroPapers();
+});
 function pagesOf(path: string) {
   let count = pageCounts.get(path);
   if (!count) {

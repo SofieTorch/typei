@@ -8,6 +8,7 @@
 import { type EditorState, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import * as api from "../api";
+import { registerWorkspaceCache } from "../workspace/sessionCaches";
 import { type Format, noteFormat } from "./formatting";
 import { notePath, relativePath, resolvePath, workspaceFilePaths } from "./noteLinks";
 import { wikilinkPath } from "./wikilinks";
@@ -105,6 +106,7 @@ export function forgetPictures() {
   for (const entry of pictures.values()) revokePicture(entry);
   pictures.clear();
 }
+registerWorkspaceCache(forgetPictures);
 
 class ImageWidget extends WidgetType {
   constructor(

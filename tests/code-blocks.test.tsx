@@ -2,12 +2,11 @@
 // the cursor is in it, with a language menu and a copy button in its corner, and the code highlighted.
 
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../src/api";
-import App from "../src/App";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
@@ -18,16 +17,11 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = { "Paper.typ": NOTE, "Todo.md": NOTE };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
 });
 
 async function openNote(name = "Paper.typ") {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  return screen.findByRole("textbox", { name });
+  return renderEditor(notes[name], { name }).editor;
 }
 
 const codeLines = (editor: HTMLElement) => [...editor.querySelectorAll(".cm-codeblock")];

@@ -523,6 +523,14 @@ function PictureCanvas({ picture, ...props }: { picture: Picture | undefined } &
     }
   }, [picture]);
   useLayoutEffect(() => {
+    const element = canvas.current;
+    // Start undrawn canvases at 0×0 instead of the browser's default 300×150 backing store.
+    if (element && shown.current === null) {
+      element.width = 0;
+      element.height = 0;
+    }
+  }, []);
+  useLayoutEffect(() => {
     // (Its picture let go of, far from the view: its pixels too.)
     const element = canvas.current;
     if (element && !picture && shown.current !== null) {

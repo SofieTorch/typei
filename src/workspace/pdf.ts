@@ -1,12 +1,20 @@
 // Reading PDFs with pdf.js: what the PDF reader needs, kept apart so the rest doesn't depend on it.
 
-import { getDocument, GlobalWorkerOptions, TextLayer } from "pdfjs-dist";
 import * as api from "../api";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 import { entryAt, figureName, figureRegion, inPdfFonts, isFigureLink, joinTextItems, readTextContent, readTextItems, type Region, spaceSpread, type TextContent } from "./pdfText";
 
-GlobalWorkerOptions.workerSrc = workerUrl;
+let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
+function loadPdfJs() {
+  if (!pdfjsPromise) {
+    pdfjsPromise = import("pdfjs-dist").then((mod) => {
+      mod.GlobalWorkerOptions.workerSrc = workerUrl;
+      return mod;
+    });
+  }
+  return pdfjsPromise;
+}
 
 export type PdfPage = {
   /** Its size at 100%, in CSS pixels. */
@@ -113,6 +121,7 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PdfDocument> {
     }
     return inApp;
   };
+  const { getDocument, TextLayer } = await loadPdfJs();
   const loading = getDocument({ data: new Uint8Array(bytes) });
   const document = await loading.promise;
   /** Where a link in the PDF (in its contents, or on a page) goes (named, or written out): its page, and how far down it, if they can be found. */

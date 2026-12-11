@@ -5,12 +5,11 @@
 
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { act, render, screen } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../src/api";
-import App from "../src/App";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { placeCursor, renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
@@ -18,28 +17,17 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = { "Paper.typ": "First.", "Todo.md": "First." };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
 });
 
 async function openNote(name = "Paper.typ") {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  const editor = await screen.findByRole("textbox", { name });
-  return { editor, view: EditorView.findFromDOM(editor.closest<HTMLElement>(".cm-editor")!)! };
+  const { editor, view } = renderEditor(notes[name], { name });
+  return { editor, view };
 }
 
 const text = (view: EditorView) => view.state.doc.toString();
 const head = (view: EditorView) => view.state.selection.main.head;
-
-function cursorAt(view: EditorView, at: number) {
-  act(() => {
-    view.focus();
-    view.dispatch({ selection: { anchor: at } });
-  });
-}
+const cursorAt = placeCursor;
 
 describe.each(["Paper.typ", "Todo.md"])("Lines in %s, as in Obsidian", (name) => {
   const typst = name.endsWith(".typ");

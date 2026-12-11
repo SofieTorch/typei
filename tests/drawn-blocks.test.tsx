@@ -2,13 +2,13 @@
 // own block, their code stays, with what Typst draws from it under it.
 
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
-import App from "../src/App";
 import { findDrawnBlocks } from "../src/editor/drawnBlocks";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
@@ -58,16 +58,11 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = { "Paper.typ": `Intro.\n${TABLE}\nAfter.`, "Todo.md": TABLE };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
 });
 
 async function openNote(name = "Paper.typ") {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  return screen.findByRole("textbox", { name });
+  return renderEditor(notes[name], { name }).editor;
 }
 
 /** Like a notebook's cells: the code stays as it's written, with what Typst draws from it under it. */

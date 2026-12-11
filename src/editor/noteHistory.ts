@@ -2,6 +2,7 @@
 // switching to another note and back keeps what Undo can undo.
 
 import type { EditorState } from "@codemirror/state";
+import { registerWorkspaceCache } from "../workspace/sessionCaches";
 
 const MAX_NOTES = 50;
 const states = new Map<string, EditorState>();
@@ -41,3 +42,4 @@ export function forgetNoteHistory(path?: string) {
   if (path === undefined) states.clear();
   else states.delete(path);
 }
+registerWorkspaceCache(() => forgetNoteHistory());

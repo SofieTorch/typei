@@ -3,14 +3,7 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 import * as api from "../../src/api";
-import { forgetMathsPictures } from "../../src/editor/mathsPictures";
-import { forgetFonts } from "../../src/editor/fonts";
-import { forgetPictures } from "../../src/editor/images";
-import { forgetSlashCommands } from "../../src/editor/slashMenu";
-import { forgetZoteroPapers } from "../../src/editor/noteLinks";
-import { forgetPdfPlaces } from "../../src/workspace/PdfView";
-import { forgetTableReads } from "../../src/editor/tableEditing";
-import { forgetPlaces } from "../../src/workspace/navigation";
+import { resetAllCaches } from "../../src/workspace/sessionCaches";
 
 let menuHandlers: ((action: api.MenuAction) => void)[] = [];
 let fileHandlers: (() => void)[] = [];
@@ -19,14 +12,7 @@ let zoteroHandlers: (() => void)[] = [];
 /** Defaults: first launch, no recent workspaces, an empty workspace, every call succeeds. */
 export function setUpFakeBackend() {
   vi.resetAllMocks();
-  forgetMathsPictures();
-  forgetSlashCommands();
-  forgetZoteroPapers();
-  forgetPdfPlaces();
-  forgetFonts();
-  forgetTableReads();
-  forgetPictures();
-  forgetPlaces();
+  resetAllCaches();
   menuHandlers = [];
   fileHandlers = [];
   zoteroHandlers = [];

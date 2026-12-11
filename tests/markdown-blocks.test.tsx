@@ -9,37 +9,26 @@
 // - Where the cursor is, the code shows, to change it.
 
 import { EditorView } from "@codemirror/view";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
-import App from "../src/App";
-import { file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
-let note: string;
-
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Vault", path: "/Vault" });
-  vi.mocked(api.listFiles).mockResolvedValue([file("Note.md")]);
-  vi.mocked(api.readNote).mockImplementation(async () => note);
 });
 
 /** Opens the note, the cursor at its end (where it says "|", if it does). */
 async function open(text: string) {
   const cursor = text.indexOf("|");
-  note = text.replace("|", "");
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name: "Note.md" }));
-  const editor = await screen.findByRole("textbox", { name: "Note.md" });
-  const view = EditorView.findFromDOM(editor)!;
-  act(() => {
-    view.focus();
-    view.dispatch({ selection: { anchor: cursor < 0 ? note.length : cursor } });
-  });
-  return { editor, view };
+  const doc = text.replace("|", "");
+  const rendered = renderEditor(doc, { name: "Note.md" });
+  rendered.setCursor(cursor < 0 ? doc.length : cursor);
+  return { editor: rendered.editor, view: rendered.view };
 }
 
 const lines = (editor: HTMLElement) => [...editor.querySelectorAll<HTMLElement>(".cm-line")];

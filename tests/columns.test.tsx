@@ -3,13 +3,14 @@
 // What's typed in a column goes into the note, in that column; Undo and Redo are the note's.
 // A bar above them adds and removes columns, or shows the code.
 
+import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api";
-import App from "../src/App";
-import { chooseInMenu, file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
@@ -20,10 +21,7 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = { "Paper.typ": NOTE };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
   vi.mocked(api.slashCommands).mockResolvedValue([
     {
       id: "heading-1",
@@ -40,11 +38,8 @@ beforeEach(() => {
 });
 
 async function openNote() {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name: "Paper.typ" }));
-  const editor = await screen.findByRole("textbox", { name: "Paper.typ" });
-  // (From the editor's outer element: its text area holds the columns' editors too.)
-  return { editor, view: EditorView.findFromDOM(editor.closest<HTMLElement>(".cm-editor")!)! };
+  const { editor, view } = renderEditor(notes["Paper.typ"], { name: "Paper.typ" });
+  return { editor, view };
 }
 
 const column = (n: number) => screen.getByRole("textbox", { name: `Column ${n}` });
@@ -90,7 +85,9 @@ describe("Columns while writing", () => {
     const { view } = await openNote();
     typeInColumn(2, " Then GPT.");
 
-    await chooseInMenu("Edit › Undo");
+    act(() => {
+      undo(view);
+    });
 
     expect(text(view)).toBe(NOTE);
     expect(text(columnView(2))).toBe("BERT came next.");
@@ -217,7 +214,9 @@ describe("The columns bar", () => {
     const { view } = await openNote();
     await userEvent.click(bar().getByRole("button", { name: "Back to text" }));
 
-    await chooseInMenu("Edit › Undo");
+    act(() => {
+      undo(view);
+    });
 
     expect(text(view)).toBe(NOTE);
     // At the columns, so the note doesn't jump to its start.

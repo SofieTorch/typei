@@ -4,6 +4,7 @@
 // file's matches are reported as soon as it's searched.
 
 import * as api from "../api";
+import { registerWorkspaceCache } from "../workspace/sessionCaches";
 import { noteFormat } from "../editor/formatting";
 import { matchesIn } from "../ui/FindBar";
 import { openPdf } from "../workspace/pdf";
@@ -22,6 +23,7 @@ const pdfTexts = new Map<string, Promise<string[]>>();
 
 /** Forgets the PDFs' text (for tests, and when a workspace closes). */
 export const forgetPdfTexts = () => pdfTexts.clear();
+registerWorkspaceCache(forgetPdfTexts);
 
 function pdfText(path: string) {
   let text = pdfTexts.get(path);

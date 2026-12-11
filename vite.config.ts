@@ -13,6 +13,7 @@ export default defineConfig(() => ({
   test: {
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
+    include: ["tests/**/*.test.{ts,tsx}"]
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
@@ -26,14 +27,14 @@ export default defineConfig(() => ({
     host: host || false,
     hmr: host
       ? {
-          protocol: "ws",
-          host,
-          port: 1421,
-        }
+        protocol: "ws",
+        host,
+        port: 1421,
+      }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // 3. tell Vite to ignore watching `src-tauri`, Rust build outputs, and worktrees
+      ignored: ["**/src-tauri/**", "**/typst-parser/target/**", "**/.claude/**"],
     },
   },
 }));

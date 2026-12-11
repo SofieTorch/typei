@@ -4,13 +4,13 @@
 // columns, and in and out of them. Each move is one change: one Undo takes it back. What counts
 // as a block, and how the text is kept tidy, is specified in blocks.test.ts.
 
+import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "../src/api";
-import App from "../src/App";
-import { chooseInMenu, file, setUpFakeBackend } from "./support/fake-backend";
+import { renderEditor } from "./support/editor-harness";
+import { setUpFakeBackend } from "./support/fake-backend";
 
 vi.mock("../src/api");
 
@@ -21,17 +21,12 @@ let notes: Record<string, string>;
 
 beforeEach(() => {
   setUpFakeBackend();
-  vi.mocked(api.getLastWorkspace).mockResolvedValue({ name: "Research", path: "/Research" });
   notes = { "Paper.typ": NOTE, "Columns.typ": COLUMNS, "Todo.md": "- one\n- two\n- three" };
-  vi.mocked(api.listFiles).mockResolvedValue(Object.keys(notes).map(file));
-  vi.mocked(api.readNote).mockImplementation(async (path) => notes[path]);
 });
 
 async function openNote(name = "Paper.typ") {
-  render(<App />);
-  await userEvent.click(await screen.findByRole("button", { name }));
-  const editor = await screen.findByRole("textbox", { name });
-  return { editor, view: EditorView.findFromDOM(editor.closest<HTMLElement>(".cm-editor")!)! };
+  const { editor, view } = renderEditor(notes[name], { name });
+  return { editor, view };
 }
 
 const text = (view: EditorView) => view.state.doc.toString();
@@ -230,7 +225,9 @@ describe("Block handles", () => {
     hover(lineOf(editor, "Third."));
     drag(handleOf(view), lineOf(editor, "First."), "before");
 
-    await chooseInMenu("Edit › Undo");
+    act(() => {
+      undo(view);
+    });
 
     expect(text(view)).toBe(NOTE);
   });
@@ -446,7 +443,9 @@ describe("Dropping a block beside another makes columns", () => {
     hover(lineOf(editor, "Third."));
     dragBeside(handleOf(view), lineOf(editor, "First."), "right");
 
-    await chooseInMenu("Edit › Undo");
+    act(() => {
+      undo(view);
+    });
 
     expect(text(view)).toBe(NOTE);
   });
