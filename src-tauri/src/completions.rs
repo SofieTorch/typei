@@ -1,7 +1,7 @@
 //! Suggestions while writing Typst, from Typst's own editor helpers: what a function can be set
 //! to, valid values, fonts, symbols in maths… Positions are in UTF-16 code units, like the editor.
 
-use crate::typst_world::NoteWorld;
+use crate::typst_world::{evict_cache, NoteWorld};
 use serde::Serialize;
 use typst_ide::{autocomplete, CompletionKind};
 use typst_layout::PagedDocument;
@@ -44,7 +44,9 @@ pub fn complete_at(note: &str, cursor: usize, explicit: bool, workspace: &std::p
 fn suggest(world: NoteWorld, cursor: usize, explicit: bool) -> Option<Suggestions> {
     let source = world.source_text();
     let byte = source.lines().utf16_to_byte(cursor)?;
-    let (from, completions) = autocomplete(&world, None::<&PagedDocument>, source, byte, explicit)?;
+    let result = autocomplete(&world, None::<&PagedDocument>, source, byte, explicit);
+    evict_cache();
+    let (from, completions) = result?;
     if completions.is_empty() {
         return None;
     }

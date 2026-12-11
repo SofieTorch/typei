@@ -1,6 +1,6 @@
 //! The page view: a whole Typst note drawn as pages, the way it would print or export to PDF.
 
-use crate::typst_world::{readable, NoteWorld};
+use crate::typst_world::{evict_cache, readable, NoteWorld};
 use serde::Serialize;
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
 use typst::syntax::{Source, SyntaxKind};
@@ -52,7 +52,9 @@ pub fn render_pages_at(note: &str, workspace: &std::path::Path, path: &str) -> R
 }
 
 fn draw(world: NoteWorld) -> Result<Pages, String> {
-    let document = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
+    let compiled = typst::compile::<PagedDocument>(&world);
+    evict_cache();
+    let document = compiled.output.map_err(|errors| {
         let Some(error) = errors.first() else {
             return "Typst couldn't draw this note.".to_string();
         };

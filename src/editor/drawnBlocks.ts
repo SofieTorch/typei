@@ -8,7 +8,7 @@ import { type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { type BlockSource, blockPictures, onBlocksRedrawn } from "./mathsPictures";
+import { blockKey, type BlockSource, blockPictures, onBlocksRedrawn } from "./mathsPictures";
 import { notePath } from "./noteLinks";
 import { parseTypst, typstParserLoaded } from "./typstSyntax";
 import { onTablesRead, tableCellsNow } from "./tableEditing";
@@ -360,7 +360,18 @@ export function drawnBlocks() {
   // Blocks drawn again (a file they read changed), and tables read (they get their toolbar), are shown anew.
   const redrawn = ViewPlugin.define((view) => {
     const show = () => view.dispatch({ effects: redraw.of(null) });
-    const stops = [onBlocksRedrawn(show), onTablesRead(show)];
+    const shown = () => {
+      const text = view.state.doc.toString();
+      const path = view.state.facet(notePath);
+      return findDrawnBlocks(text).map((block) =>
+        blockKey({
+          block: text.slice(block.from, block.to),
+          context: path ? blockContext(text, block.from) : "",
+          path,
+        }),
+      );
+    };
+    const stops = [onBlocksRedrawn(show, shown), onTablesRead(show)];
     return { destroy: () => stops.forEach((stop) => void stop()) };
   });
   return [field, codeIndentKeys(), redrawn, theme, tableToolbarTheme];

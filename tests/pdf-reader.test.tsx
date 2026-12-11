@@ -305,12 +305,16 @@ describe("Drawing only what's near", () => {
     expect(text.style.height).toBe("80%");
   });
 
-  it("each page's drawing and text are layers of their own for the graphics card, which moves and stretches them as you zoom and scroll", async () => {
+  it("each page's drawing and text are layers of their own for the graphics card while near, which moves and stretches them as you zoom and scroll", async () => {
     await openPdf();
     const page = await screen.findByRole("img", { name: "Page 1" });
+    const far = await screen.findByRole("img", { name: "Page 2" });
+    near([1]);
 
     expect(page.querySelector("canvas")!.style.willChange).toBe("transform");
     expect(page.querySelector<HTMLElement>(".textLayer")!.style.willChange).toBe("transform");
+    expect(far.querySelector("canvas")!.style.willChange).toBe("");
+    expect(far.querySelector<HTMLElement>(".textLayer")!.style.willChange).toBe("");
     // (A shadow would have the page painted again at each step of a pinch.)
     expect(page.className).not.toMatch(/shadow/);
   });

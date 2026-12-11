@@ -41,6 +41,7 @@ function partText(text: string, format: Format, part: string) {
 
 class NoteEmbed extends WidgetType {
   private shown: EditorView | null = null;
+  private destroyed = false;
 
   constructor(
     /** The note shown (null when there's none), and its part. */
@@ -85,6 +86,7 @@ class NoteEmbed extends WidgetType {
     box.append(open, body);
     textOf(path).then(
       (text) => {
+        if (this.destroyed) return;
         const shown = part ? partText(text, format, part.split("#").filter(Boolean).pop()!) : text;
         if (shown === null) return say(`Couldn't find “${part}” in ${nameOf(path)}`);
         this.shown = new EditorView({
@@ -108,7 +110,9 @@ class NoteEmbed extends WidgetType {
   }
 
   destroy() {
+    this.destroyed = true;
     this.shown?.destroy();
+    this.shown = null;
   }
 
   ignoreEvent() {

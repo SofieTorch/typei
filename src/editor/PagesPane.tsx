@@ -231,6 +231,7 @@ export function PagesPane({ text, path, onJump, onChangeText, onExport, onDrawn,
   const running = useRef(0);
   const inFlight = useRef(new Set<string>());
   const failed = useRef(new Set<string>());
+  const mounted = useRef(true);
 
   /** The next picture to draw (none in flight or failed), or null when all is drawn. */
   const nextTask = useCallback((): Task | null => {
@@ -291,6 +292,7 @@ export function PagesPane({ text, path, onJump, onChangeText, onExport, onDrawn,
   }, []);
 
   const fill = useCallback(() => {
+    if (!mounted.current) return;
     for (;;) {
       if (running.current >= DRAWN_AT_ONCE) return;
       const task = nextTask();
@@ -300,12 +302,12 @@ export function PagesPane({ text, path, onJump, onChangeText, onExport, onDrawn,
       draw(task)
         .catch(() => {
           // (Drawn again meanwhile, most likely: what's wanted now is asked next.)
-          if (wish.current.drawing === task.drawing) failed.current.add(task.key);
+          if (mounted.current && wish.current.drawing === task.drawing) failed.current.add(task.key);
         })
         .finally(() => {
           inFlight.current.delete(task.key);
           running.current--;
-          fill();
+          if (mounted.current) fill();
         });
     }
     if (running.current === 0) prune();
@@ -313,6 +315,7 @@ export function PagesPane({ text, path, onJump, onChangeText, onExport, onDrawn,
     async function draw(task: Task) {
       if (task.kind === "page") {
         const picture = { id: ++pictureIds, bitmap: await decoded(await api.pagePicture(task.drawing, task.page, task.scale)), drawing: task.drawing, scale: task.scale };
+        if (!mounted.current) return forget(picture);
         const has = picturesNow.current.get(task.page);
         // (Not over a newer one that came first.)
         if (has && has.drawing > task.drawing) return forget(picture);
@@ -322,7 +325,7 @@ export function PagesPane({ text, path, onJump, onChangeText, onExport, onDrawn,
       } else {
         const bitmap = await decoded(await api.pagePiece(task.drawing, task.page, task.scale, task.x, task.y, task.width, task.height));
         const want = wish.current;
-        if (task.drawing !== want.drawing || task.scale !== want.scale) return bitmap?.close();
+        if (!mounted.current || task.drawing !== want.drawing || task.scale !== want.scale) return bitmap?.close();
         const { kind: _, ...piece } = task;
         piecesNow.current = new Map(piecesNow.current).set(task.key, { ...piece, id: ++pictureIds, bitmap });
         setPieces(piecesNow.current);
@@ -348,12 +351,13 @@ export function PagesPane({ text, path, onJump, onChangeText, onExport, onDrawn,
     };
   }, [fill]);
   // (Let go of the pictures when it closes.)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       for (const picture of [...picturesNow.current.values(), ...piecesNow.current.values()]) forget(picture);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const step = (direction: 1 | -1) => {
     const next = direction > 0 ? ZOOMS.find((z) => z > scale + 0.01) : [...ZOOMS].reverse().find((z) => z < scale - 0.01);
@@ -430,19 +434,20 @@ export function PagesPane({ text, path, onJump, onChangeText, onExport, onDrawn,
           const size = {
             width: zoom === "fit" && !width ? `min(100%, ${(page.width * 4) / 3}px)` : `${((page.width * 4) / 3) * scale}px`,
           };
+          const pagePicture = pictures.get(index);
+          const promoted = pagePicture ? ({ willChange: "transform" } as const) : undefined;
           return (
-            // The page's white sheet (white before it's drawn, never empty space). It and the pictures on it are
-            // each a layer of their own for the graphics card ("will-change"), which stretches and moves them as you
-            // zoom and scroll: no picture is painted again meanwhile (painting them left the pane grey while
-            // pinching). (So the pictures have no background or shadow: those would have them painted.)
-            <div key={index} className="relative shrink-0 bg-white" style={{ ...size, willChange: "transform" }}>
+            // The page's white sheet (white before it's drawn, never empty space). Once drawn, it and the pictures on it
+            // are each a layer of their own for the graphics card ("will-change"), which stretches and moves them as you
+            // zoom and scroll without painting them again, while off-screen pages don't hold GPU layers.
+            <div key={index} className="relative shrink-0 bg-white" style={{ ...size, ...promoted }}>
               <PictureCanvas
-                picture={pictures.get(index)}
+                picture={pagePicture}
                 role="img"
                 aria-label={`Page ${index + 1}`}
                 data-page-index={index}
                 onClick={(event) => jumpFromClick(index, event)}
-                style={{ ...size, aspectRatio: `${page.width} / ${page.height}`, willChange: "transform" }}
+                style={{ ...size, aspectRatio: `${page.width} / ${page.height}`, ...promoted }}
                 className="block max-w-none cursor-text"
               />
               {/* The pieces drawn sharper over it (zoomed in): placed as shares of the page, so they stretch with it. The
@@ -489,6 +494,7 @@ async function decoded(bytes: ArrayBuffer): Promise<ImageBitmap | null> {
 /** Lets go of a picture's pixels (decoded; a canvas showing it keeps its own). */
 function forget(picture: Picture) {
   picture.bitmap?.close();
+  picture.bitmap = null;
 }
 
 /**
@@ -508,7 +514,13 @@ function PictureCanvas({ picture, ...props }: { picture: Picture | undefined } &
     if (!bitmap || !bitmap.width) return;
     element.width = bitmap.width;
     element.height = bitmap.height;
-    element.getContext("2d")?.drawImage(bitmap, 0, 0);
+    const ctx = element.getContext("2d");
+    if (ctx) {
+      ctx.drawImage(bitmap, 0, 0);
+      // Once copied to the canvas, release the decoded bitmap so pixels aren't retained twice.
+      bitmap.close();
+      picture.bitmap = null;
+    }
   }, [picture]);
   useLayoutEffect(() => {
     // (Its picture let go of, far from the view: its pixels too.)

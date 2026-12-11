@@ -3,16 +3,30 @@
 
 import type { EditorState } from "@codemirror/state";
 
+const MAX_NOTES = 50;
 const states = new Map<string, EditorState>();
 
 export function rememberNoteState(path: string, state: EditorState) {
+  states.delete(path);
   states.set(path, state);
+  while (states.size > MAX_NOTES) {
+    const oldest = states.keys().next().value;
+    if (oldest === undefined) break;
+    states.delete(oldest);
+  }
 }
 
 /** The note's last state, unless the note changed outside the app since (then it's stale). */
 export function recallNoteState(path: string, text: string): EditorState | undefined {
   const state = states.get(path);
-  return state && state.doc.toString() === text ? state : undefined;
+  if (!state) return undefined;
+  if (state.doc.toString() !== text) {
+    states.delete(path);
+    return undefined;
+  }
+  states.delete(path);
+  states.set(path, state);
+  return state;
 }
 
 /** The note was renamed: its history goes with it. */

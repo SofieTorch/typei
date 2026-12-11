@@ -1,7 +1,7 @@
 //! Drawing parts of a note with the real Typst compiler, as SVG pictures for the writing view:
 //! maths (like `$x^2$`), and blocks like tables, figures and grids.
 
-use crate::typst_world::{readable, NoteWorld};
+use crate::typst_world::{evict_cache, readable, NoteWorld};
 use std::path::Path;
 use typst::syntax::SyntaxKind;
 use typst_layout::PagedDocument;
@@ -97,7 +97,9 @@ fn draw_page(preamble: &str, source: &str) -> Result<(String, f64), String> {
 }
 
 fn draw_world(world: &NoteWorld) -> Result<(String, f64), String> {
-    let document = typst::compile::<PagedDocument>(world)
+    let compiled = typst::compile::<PagedDocument>(world);
+    evict_cache();
+    let document = compiled
         .output
         .map_err(|errors| match errors.first() {
             Some(error) => readable(&error.message),

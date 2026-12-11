@@ -4,7 +4,7 @@
 //! Positions are counted in UTF-16 code units, like the editor counts characters.
 
 use crate::completions::complete;
-use crate::typst_world::{readable, NoteWorld};
+use crate::typst_world::{evict_cache, readable, NoteWorld};
 use serde::Serialize;
 use std::ops::Range;
 use typst::diag::{Severity, SourceDiagnostic};
@@ -79,6 +79,7 @@ fn helps(note: &str, from: usize, to: usize, fix: &Fix, world_of: &dyn Fn(&str) 
 fn diagnose(note: &str, world_of: &dyn Fn(&str) -> NoteWorld) -> (Vec<SourceDiagnostic>, Vec<SourceDiagnostic>) {
     let world = world_of(note);
     let result = typst::compile::<PagedDocument>(&world);
+    evict_cache();
     let errors = result.output.err().map(|errors| errors.to_vec()).unwrap_or_default();
     (errors, result.warnings.to_vec())
 }

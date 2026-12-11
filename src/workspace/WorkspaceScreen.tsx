@@ -18,6 +18,9 @@ import type {
 } from "../api";
 import { createAutosave } from "../editor/autosave";
 import { forgetNoteHistory, moveNoteHistory } from "../editor/noteHistory";
+import { forgetPictures } from "../editor/images";
+import { forgetTableReads } from "../editor/tableEditing";
+import { forgetPdfTexts } from "../explorer/searchWorkspace";
 import { NotePane } from "../editor/NotePane";
 import { showBlockHandles } from "../editor/blockHandles";
 import { zoteroChanged } from "../editor/citations";
@@ -31,7 +34,7 @@ import {
 } from "../editor/noteLinks";
 import { noteFormat } from "../editor/formatting";
 import { setImageProblemReporter } from "../editor/images";
-import { redrawBlocksReadingFiles } from "../editor/mathsPictures";
+import { forgetMathsPictures, redrawBlocksReadingFiles } from "../editor/mathsPictures";
 import { type Command, CommandPalette } from "./CommandPalette";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { SettingsDialog } from "./SettingsDialog";
@@ -275,8 +278,17 @@ export function WorkspaceScreen({ workspace }: { workspace: Workspace }) {
   const [fileHistory] = useState(() => new FileHistory());
   /** A short message about what Undo or Redo just did. */
   const [notice, setNotice] = useState<string>();
-  // Notes' undo histories only last while the workspace is open.
-  useEffect(() => () => forgetNoteHistory(), []);
+  // Notes' undo histories and workspace caches only last while the workspace is open.
+  useEffect(
+    () => () => {
+      forgetNoteHistory();
+      forgetPictures();
+      forgetMathsPictures();
+      forgetTableReads();
+      forgetPdfTexts();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!notice) return;

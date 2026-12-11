@@ -17,6 +17,12 @@ pub fn readable(message: &str) -> String {
     format!("{first}{}.", chars.as_str().trim_end_matches('.'))
 }
 
+/// Drops stale entries from Typst's global memoization cache so repeated compiles don't grow RAM
+/// without bound while recent edits still benefit from incremental caching.
+pub fn evict_cache() {
+    comemo::evict(10);
+}
+
 /// Everything the compiler can see: one note's text, the standard library and the fonts (the
 /// ones that come with Typst, then the computer's own). A note in a workspace can read the
 /// workspace's files too (like its images), with paths from the note's folder; nothing outside

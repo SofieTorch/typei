@@ -5,7 +5,7 @@
 //! (The window has the same list of extensions, in src/workspace/layout.ts, to know which files
 //! open in the viewer, and in src/editor/dataCode.ts, to write the code that reads them.)
 
-use crate::typst_world::{readable, NoteWorld};
+use crate::typst_world::{evict_cache, readable, NoteWorld};
 use serde::Serialize;
 use std::path::Path;
 use typst::foundations::{Label, Repr, Value};
@@ -95,7 +95,9 @@ fn read_value(workspace: &Path, file: &str) -> Result<Value, String> {
     // Read from a note beside the file (it isn't really there), so its name is all the path needed.
     let code = format!("#metadata({function}({}{tab})) <{LABEL}>", typst_string(name));
     let world = NoteWorld::at(code, workspace, &format!("{folder}.data-viewer.typ"));
-    let document = typst::compile::<PagedDocument>(&world).output.map_err(|errors| match errors.first() {
+    let compiled = typst::compile::<PagedDocument>(&world);
+    evict_cache();
+    let document = compiled.output.map_err(|errors| match errors.first() {
         Some(error) => readable(&error.message),
         None => format!("Typst couldn’t read “{name}”."),
     })?;

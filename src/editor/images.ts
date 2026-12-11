@@ -70,21 +70,39 @@ function imageCode(image: LineImage, format: Format, width: number | null) {
   return `![${image.alt}${width === null ? "" : `|${width}`}](${image.address})`;
 }
 
-// Pictures read once per file while the app runs.
+// Pictures read once per file (bounded LRU so blob URLs don't accumulate forever).
+const MAX_PICTURES = 100;
 const pictures = new Map<string, Promise<string>>();
+function revokePicture(entry: Promise<string>) {
+  entry.then((url) => URL.revokeObjectURL(url), () => {});
+}
 export function pictureUrl(path: string) {
-  if (!pictures.has(path)) {
-    const type = IMAGE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
-    const loading = api.readWorkspaceFile(path).then((bytes) => URL.createObjectURL(new Blob([bytes], { type })));
-    // (Not found now may be there later: it's asked again next time.)
-    loading.catch(() => pictures.delete(path));
-    pictures.set(path, loading);
+  const existing = pictures.get(path);
+  if (existing) {
+    pictures.delete(path);
+    pictures.set(path, existing);
+    return existing;
   }
-  return pictures.get(path)!;
+  const type = IMAGE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
+  const loading = api.readWorkspaceFile(path).then((bytes) => URL.createObjectURL(new Blob([bytes], { type })));
+  // (Not found now may be there later: it's asked again next time.)
+  loading.catch(() => {
+    if (pictures.get(path) === loading) pictures.delete(path);
+  });
+  pictures.set(path, loading);
+  while (pictures.size > MAX_PICTURES) {
+    const oldest = pictures.keys().next().value;
+    if (oldest === undefined) break;
+    const dropped = pictures.get(oldest)!;
+    pictures.delete(oldest);
+    revokePicture(dropped);
+  }
+  return loading;
 }
 
-/** Forgets pictures read (for tests, and when a file changes). */
+/** Forgets pictures read (for tests, and when a workspace closes or a file changes). */
 export function forgetPictures() {
+  for (const entry of pictures.values()) revokePicture(entry);
   pictures.clear();
 }
 

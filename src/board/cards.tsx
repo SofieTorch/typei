@@ -222,13 +222,19 @@ function PdfContent({ card, pdfs }: FileProps) {
         // An area: the page drawn so the area fills the card's width, and that piece of it kept.
         const scale = card.width / area.width;
         const whole = document.createElement("canvas");
-        await shown.draw(whole, scale);
-        const target = canvas.current;
-        const ratio = window.devicePixelRatio || 1;
-        target.width = Math.round(card.width * ratio);
-        target.height = Math.round(area.height * scale * ratio);
-        target.style.width = "100%";
-        target.getContext("2d")?.drawImage(whole, area.x * scale * ratio, area.y * scale * ratio, area.width * scale * ratio, area.height * scale * ratio, 0, 0, target.width, target.height);
+        try {
+          await shown.draw(whole, scale);
+          const target = canvas.current;
+          if (!current || !target) return;
+          const ratio = window.devicePixelRatio || 1;
+          target.width = Math.round(card.width * ratio);
+          target.height = Math.round(area.height * scale * ratio);
+          target.style.width = "100%";
+          target.getContext("2d")?.drawImage(whole, area.x * scale * ratio, area.y * scale * ratio, area.width * scale * ratio, area.height * scale * ratio, 0, 0, target.width, target.height);
+        } finally {
+          whole.width = 0;
+          whole.height = 0;
+        }
       })
       .catch(() => current && setMissing(true));
     return () => {

@@ -16,31 +16,42 @@ import { readNotebook } from "../notebook/notebook";
 export type Match = { nth: number; page?: number; cell?: number; before: string; text: string; after: string };
 export type FileMatches = { path: string; kind: "note" | "pdf" | "notebook"; matches: Match[] };
 
-/** Each PDF's pages' text, by path (PDFs rarely change; a changed one is read again next time the app opens). */
+/** Each PDF's pages' text, by path (bounded LRU so searching large libraries stays bounded). */
+const MAX_PDF_TEXTS = 50;
 const pdfTexts = new Map<string, Promise<string[]>>();
 
-/** Forgets the PDFs' text (for tests). */
+/** Forgets the PDFs' text (for tests, and when a workspace closes). */
 export const forgetPdfTexts = () => pdfTexts.clear();
 
 function pdfText(path: string) {
   let text = pdfTexts.get(path);
-  if (!text) {
-    text = (async () => {
-      const bytes = path.startsWith("zotero:") ? api.readZoteroPdf(path.slice("zotero:".length)) : api.readWorkspaceFile(path);
-      const document = await openPdf(await bytes);
-      try {
-        const pages: string[] = [];
-        for (let number = 1; number <= document.pages; number++) {
-          pages.push((await (await document.page(number)).plainText?.()) ?? "");
-        }
-        return pages;
-      } finally {
-        document.close();
-      }
-    })();
-    // (One that couldn't be read is tried again next time.)
-    text.catch(() => pdfTexts.delete(path));
+  if (text) {
+    pdfTexts.delete(path);
     pdfTexts.set(path, text);
+    return text;
+  }
+  text = (async () => {
+    const bytes = path.startsWith("zotero:") ? api.readZoteroPdf(path.slice("zotero:".length)) : api.readWorkspaceFile(path);
+    const document = await openPdf(await bytes);
+    try {
+      const pages: string[] = [];
+      for (let number = 1; number <= document.pages; number++) {
+        pages.push((await (await document.page(number)).plainText?.()) ?? "");
+      }
+      return pages;
+    } finally {
+      document.close();
+    }
+  })();
+  // (One that couldn't be read is tried again next time.)
+  text.catch(() => {
+    if (pdfTexts.get(path) === text) pdfTexts.delete(path);
+  });
+  pdfTexts.set(path, text);
+  while (pdfTexts.size > MAX_PDF_TEXTS) {
+    const oldest = pdfTexts.keys().next().value;
+    if (oldest === undefined) break;
+    pdfTexts.delete(oldest);
   }
   return text;
 }

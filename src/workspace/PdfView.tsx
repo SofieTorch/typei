@@ -2005,13 +2005,13 @@ const Page = memo(function Page({
       style={{ width: size.width * scale, height: size.height * scale }}
     >
       {/* (Stretched to the page's size while it's drawn again at a new zoom.) */}
-      {/* The drawing and the text are layers of their own for the graphics card ("will-change"), which
-          moves and stretches them as you zoom and scroll, rather than painting them again. */}
-      <canvas ref={canvas} className="block h-full w-full" style={{ willChange: "transform" }} />
+      {/* The drawing and the text are layers of their own for the graphics card ("will-change") while near the view,
+          so zooming and scrolling stretches them without repainting, while off-screen pages don't hold GPU layers. */}
+      <canvas ref={canvas} className="block h-full w-full" style={near ? { willChange: "transform" } : undefined} />
       <div
         ref={text}
         className={`textLayer ${choosingArea || placingNote ? "pointer-events-none" : ""}`}
-        style={{ willChange: "transform", transformOrigin: "0 0" }}
+        style={{ ...(near && { willChange: "transform" }), transformOrigin: "0 0" }}
       />
       {highlights.flatMap((h) =>
         h.rects.map((r, i) =>

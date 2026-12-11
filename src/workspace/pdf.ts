@@ -101,11 +101,18 @@ export type PdfDocument = {
 };
 
 export async function openPdf(bytes: ArrayBuffer): Promise<PdfDocument> {
-  // (A copy for the app: pdf.js takes the bytes it's given away to its worker.)
-  const forApp = bytes.slice(0);
+  // (A copy for the app: pdf.js takes the bytes it's given away to its worker. Dropped as soon as it's sent or closed.)
+  let forApp: ArrayBuffer | null = bytes.slice(0);
   /** The PDF opened in the app, to draw its pages: once, when a page is first drawn (not to search it); null if the app can't. */
   let inApp: Promise<number | null> | undefined;
-  const opened = () => (inApp ??= api.openPdfPages(forApp).catch(() => null));
+  const opened = () => {
+    if (!inApp) {
+      const copy = forApp;
+      forApp = null;
+      inApp = copy ? api.openPdfPages(copy).catch(() => null) : Promise.resolve(null);
+    }
+    return inApp;
+  };
   const loading = getDocument({ data: new Uint8Array(bytes) });
   const document = await loading.promise;
   /** Where a link in the PDF (in its contents, or on a page) goes (named, or written out): its page, and how far down it, if they can be found. */
@@ -130,6 +137,7 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PdfDocument> {
   return {
     pages: document.numPages,
     close: () => {
+      forApp = null;
       void loading.destroy();
       void inApp
         ?.then((pdf) => {
@@ -289,6 +297,9 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PdfDocument> {
               // (Stopped on purpose: not a problem.)
               if ((error as Error)?.name !== "RenderingCancelledException") throw error;
             } finally {
+              // Release the temporary offscreen canvas backing store immediately.
+              drawnOn.width = 0;
+              drawnOn.height = 0;
               if (drawing.get(canvas) === handle) drawing.delete(canvas);
             }
           });
@@ -313,10 +324,15 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PdfDocument> {
           }
         },
         stop: (canvas, container) => {
+          for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].canvas === canvas) waiting.splice(i, 1)[0].drop();
           drawing.get(canvas)?.cancel();
           drawing.delete(canvas);
           layingOut.get(container)?.cancel();
           layingOut.delete(container);
+          pieces = undefined;
+          fontsLoaded = undefined;
+          // Let pdf.js free cached operator lists and images for pages scrolled far away.
+          page.cleanup?.();
         },
       };
     },
